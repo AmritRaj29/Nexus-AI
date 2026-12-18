@@ -1,6 +1,6 @@
 # NEXUS AI
 
-**A local-first AI workspace for coding and conversation** · [v0.3.0](CHANGELOG.md) · [Builds and Windows downloads](https://github.com/AmritRaj29/Nexus-AI/actions/workflows/checks.yml)
+**A local-first AI workspace for coding and conversation** · [v0.3.1](CHANGELOG.md) · [Builds and Windows downloads](https://github.com/AmritRaj29/Nexus-AI/actions/workflows/checks.yml)
 
 NEXUS runs a chat interface on your computer. Choose an installed Ollama model, ask a coding question, copy a highlighted snippet, and reopen the conversation later. The default setup uses Qwen 2.5 3B and needs no paid API key.
 
@@ -14,14 +14,20 @@ NEXUS runs a chat interface on your computer. Choose an installed Ollama model, 
 | Manage conversations | Search titles or messages, rename chats, or delete a chat with confirmation. |
 | Personalize answers | Save explicit preferences under Memory. Clear the field and save to remove them. Agents are reusable instructions. They cannot run commands. |
 | Ask about a file | Attach one file up to 5 MB. The first 5,000 extracted characters are used for this turn only. Reattach for follow-up questions. |
-| Research a question | Enable Web for one turn. Up to 400 characters of the current question go to DuckDuckGo. Up to four result snippets are sent to the model with source links appended to the reply. Check the original pages. |
-| Interpret an image | Choose a local Ollama model with vision support. The default Qwen 2.5 3B is text only. Model hub lists optional download commands. |
+| Research a question | Enable Web for one turn. Up to 400 characters of the current question may go to DuckDuckGo, Brave, Wikipedia or Google News. News requests try headlines first. Up to four result snippets are sent to the model with source links appended to the reply. Check the original pages. |
+| Interpret an image | Attach an image. NEXUS checks the selected model, then Gemma 3 4B, then other installed local vision models. If none is available, select **Install vision** and confirm the one-time download. The text model stays selected for subsequent turns. |
 
 Text extraction covers selectable PDF text (first 30 pages), DOCX, XLSX (first five sheets, 200 rows and 30 columns per sheet), UTF-8 text, CSV and code. No OCR or full-document indexing. Only open trusted files. Images support PNG, JPEG and WebP up to 16 megapixels. Live search can time out or return no results. In that case the draft stays available.
 
-## Upgrade from 0.2.x on Windows
+## Upgrade from 0.2.x or 0.3.0 on Windows
 
-Stop the running app with Ctrl+C. Extract the complete Windows build into the folder containing the existing START-NEXUS.cmd, replacing matching app files. Run that launcher with internet available for dependencies. The first upgrade makes a plaintext backup beside the database (normally nexus.db.before-0.3). Keep it private. The launcher reuses the installed default model.
+Stop the running app with Ctrl+C. Extract the complete Windows build into the folder containing the existing START-NEXUS.cmd, replacing matching app files. Run that launcher with internet available for dependencies. An upgrade from 0.2.x makes a plaintext backup beside the database (normally nexus.db.before-0.3). Keep it private. The launcher reuses the installed default model.
+
+## Verify the integrations
+
+- In **Model hub**, look for **Vision ready**. Otherwise use **Install vision** for [Gemma 3 4B](https://ollama.com/library/gemma3:4b) (about 3.4 GB). The installer targets only local Ollama. Keep the window open and allow time for the model to load. Try asking what color a solid red image is. Then try a screenshot and verify any extracted numbers yourself.
+- Turn on **Web** and ask for "India news". Open a source to verify publication dates and details. Google News returns headlines, not full articles. If no provider answers, NEXUS restores your draft. Web switches off after a successful turn.
+- [Live integration checks](https://github.com/AmritRaj29/Nexus-AI/actions/workflows/integration.yml) test search retrieval and actual Ollama image inference on a synthetic image. [News checks](https://github.com/AmritRaj29/Nexus-AI/actions/workflows/news.yml) test real RSS and citation formatting with a fixed model reply. These workflows use no personal chats or images.
 
 ## Engineering highlights
 
@@ -35,7 +41,7 @@ Stop the running app with Ctrl+C. Extract the complete Windows build into the fo
 ```mermaid
 flowchart TD
   A[React chat] --> B[FastAPI]
-  B -->|Optional query| I[DuckDuckGo]
+  B -->|Optional query| I[Web and news search]
   B --> C{Configured provider}
   C --> D[Local Ollama]
   C --> E[Optional remote API]

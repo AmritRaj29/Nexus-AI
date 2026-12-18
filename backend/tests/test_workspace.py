@@ -101,3 +101,101 @@ class NewFeatures(test_api.WorkspaceFixture):
             )
         self.assertIn("No search results", result.text)
         self.assertEqual(self.client.get("/api/history").json(), [])
+
+    def test_fallback_and_query_boundary(self):
+        async def reply(model, messages):
+            yield "Result [1]"
+
+        q = "x" * 405
+        self.client.put("/api/memory", json={"text": "private preference"})
+        with patch("app.workspace.tokens", reply), patch(
+            "app.workspace.search",
+            side_effect=[
+                TimeoutError(),
+                [],
+                [("https://example.org", "Title", "Text")],
+            ],
+        ) as search:
+            response = self.client.post(
+                "/api/stream", json=dict(question=q, model="text", web=True)
+            )
+        self.assertEqual(
+            [c.args for c in search.call_args_list],
+            [(q[:400], engine) for engine in ["duckduckgo", "brave", "wikipedia"]],
+        )
+        self.assertIn("Wikipedia", response.text)
+        self.assertIn("https://example.org", response.text)
+
+    def test_private_turn_and_image_routing(self):
+        from PIL import Image
+
+        buf = BytesIO()
+        Image.new("RGB", (8, 8)).save(buf, format="PNG")
+
+        async def reply(model, messages):
+            self.selected = model
+            self.image = messages[-1]["images"][0]
+            yield "Picture"
+
+        with patch("app.workspace.search") as search, patch(
+            "app.workspace.choose", return_value="gemma3:4b"
+        ), patch("app.workspace.tokens", reply):
+            r = self.client.post(
+                "/api/stream",
+                json=dict(
+                    model="text",
+                    question="Read it",
+                    file=base64.b64encode(buf.getvalue()).decode(),
+                    name="image.png",
+                ),
+            )
+        search.assert_not_called()
+        self.assertEqual(self.selected, "gemma3:4b")
+        self.assertTrue(base64.b64decode(self.image).startswith(bytes([255, 216])))
+        self.assertIn("Picture", r.text)
+
+    def test_install_requires_explicit_choice(self):
+        self.assertEqual(self.client.post("/api/vision/install").status_code, 400)
+        self.assertEqual(
+            self.client.post(
+                "/api/vision/install", headers={"X-Nexus-Install": "unknown"}
+            ).status_code,
+            400,
+        )
+
+    def test_auto_select_ignores_cloud(self):
+        from unittest.mock import Mock, AsyncMock
+        import httpx
+
+        tags = httpx.Response(
+            200,
+            request=httpx.Request("GET", "http://localhost"),
+            json={
+                "models": [
+                    {"name": "remote-cloud"},
+                    {"name": "text"},
+                    {"name": "vision"},
+                ]
+            },
+        )
+
+        async def show(url, json):
+            return httpx.Response(
+                200,
+                request=httpx.Request("POST", url),
+                json={
+                    "capabilities": (
+                        ["vision"] if json["model"] == "vision" else ["completion"]
+                    )
+                },
+            )
+
+        with patch(
+            "app.vision.httpx.AsyncClient.get", new=AsyncMock(return_value=tags)
+        ), patch("app.vision.httpx.AsyncClient.post", side_effect=show) as calls:
+            result = self.client.get("/api/vision?model=text")
+        self.assertEqual(result.json()["model"], "vision")
+        self.assertEqual(
+            [x.kwargs["json"]["model"] for x in calls.call_args_list],
+            ["text", "vision"],
+        )

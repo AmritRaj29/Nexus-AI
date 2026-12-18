@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1
+- Fall back across search providers and include named source links.
+- Add an optional Gemma 3 4B installer with progress, cancellation and local capability checks.
+- Route image attachments to an installed vision model without changing the selected text model.
+- Add live search, news citation and vision integration checks.
+
 ## 0.3.0
 - Stream Ollama and OpenAI-compatible replies with cancellation.
 - Add memory, custom prompt profiles, history search, rename and delete.
