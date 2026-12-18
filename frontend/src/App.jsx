@@ -1,130 +1,755 @@
-import Answer from './Answer';
-import { useEffect, useMemo, useState } from 'react';
-import { Activity, ArrowDown, ArrowUp, Bot, Brain, Calculator, Check, ChevronDown, Code2, Command, FileText, Globe2, Image, Menu, MessageSquare, Paperclip, Plus, Search, Settings2, Shield, Sparkles, Workflow, X, Zap } from 'lucide-react';
-import { getHealth, getModels, getConversations, getConversation, getPlugins, runPlugin, sendChat, togglePlugin } from './api';
-
-const starterPrompts = [
-  { icon: Code2, title: 'Build something', text: 'Help me plan and build a React application.' },
-  { icon: Globe2, title: 'Research a topic', text: 'Explain how modern AI agents work and cite what I should investigate.' },
-  { icon: FileText, title: 'Work with documents', text: 'Help me design a workflow for analysing PDF documents.' },
-  { icon: Workflow, title: 'Automate a task', text: 'Help me design a safe task automation workflow.' },
+import Answer from "./Answer";
+import { useEffect, useState, useRef } from "react";
+import {
+  ArrowUp,
+  Brain,
+  Calculator,
+  Code2,
+  Command,
+  FileText,
+  Globe2,
+  Menu,
+  MessageSquare,
+  Paperclip,
+  Plus,
+  Search,
+  Settings2,
+  Sparkles,
+  Square,
+  Workflow,
+  X,
+  Zap,
+  Pencil,
+  Trash2,
+  RefreshCw,
+  Check,
+} from "lucide-react";
+import {
+  request,
+  getHealth,
+  getModels,
+  getConversation,
+  getPlugins,
+  runPlugin,
+  togglePlugin,
+  stream,
+} from "./api";
+const modes = {
+  chat: "AI Chat",
+  agents: "Agents",
+  memory: "Memory",
+  models: "Model hub",
+  plugins: "Plugins",
+  calculator: "Calculator",
+};
+const nav = {
+  chat: MessageSquare,
+  agents: Workflow,
+  memory: Brain,
+  models: Settings2,
+  plugins: Zap,
+  calculator: Calculator,
+};
+const starters = [
+  [
+    Code2,
+    "Code review",
+    "Check logic and edge cases",
+    "Review this code and suggest tests:\n",
+  ],
+  [
+    FileText,
+    "Read a file",
+    "Summarize a document",
+    "Summarize the attached file in five points.",
+  ],
+  [Globe2, "Search the web", "Find sources for a question", ""],
+  [Brain, "Personalize", "Set preferences for future chats", ""],
 ];
-
+const mutate = (path, method, body) =>
+  request(path, { method, body: JSON.stringify(body) });
 export default function App() {
-  const [messages, setMessages] = useState([]);
-  const [input, setInput] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [plugins, setPlugins] = useState([]);
-  const [health, setHealth] = useState('checking');
-  const [panel, setPanel] = useState('');
-  const [mobileNav, setMobileNav] = useState(false);
-  const [notice, setNotice] = useState('');
-  const [calcExpression, setCalcExpression] = useState('12 * (8 + 4)');
-  const [calcResult, setCalcResult] = useState(null);
-  const [models, setModels] = useState([]);
-  const [selectedModel, setSelectedModel] = useState('');
-  const [conversations, setConversations] = useState([]);
-  const [conversationId, setConversationId] = useState(null);
-
-  async function refresh() {
-    try {
-      const [h, p, c] = await Promise.all([getHealth(), getPlugins(), getConversations()]);
-      setHealth(h.status); setPlugins(p.plugins || []); setConversations(c.conversations || []);
+  const [page, setPage] = useState("chat"),
+    [mobile, setMobile] = useState(false),
+    [error, setError] = useState("");
+  const [threads, setThreads] = useState([]),
+    [query, setQuery] = useState(""),
+    [cid, setCid] = useState(null),
+    [messages, setMessages] = useState([]);
+  const [model, setModel] = useState(""),
+    [models, setModels] = useState([]),
+    [provider, setProvider] = useState(""),
+    [plugins, setPlugins] = useState([]);
+  const [memory, setMemory] = useState(""),
+    [agents, setAgents] = useState([]),
+    [agent, setAgent] = useState("general"),
+    [saved, setSaved] = useState(false);
+  const [input, setInput] = useState(""),
+    [web, setWeb] = useState(false),
+    [file, setFile] = useState(null),
+    [busy, setBusy] = useState(false),
+    [status, setStatus] = useState("");
+  const [expr, setExpr] = useState("12 * (8 + 4)"),
+    [result, setResult] = useState("");
+  const upload = useRef(),
+    abort = useRef(),
+    box = useRef(),
+    scroll = useRef(),
+    follow = useRef(true);
+  const [revision, refresh] = useState(0);
+  function guard(fn) {
+    return async (e) => {
+      setError("");
       try {
-        const m = await getModels();
-        setModels(m.models || []);
-        if (!selectedModel && m.models?.length) setSelectedModel(m.models.find(x=>x.id===m.default)?.id || m.models[0].id);
-        if (!m.models?.length) setHealth("degraded");
-      } catch { setModels([]); setHealth("degraded"); }
-    } catch { setHealth('offline'); }
+        await fn(e);
+      } catch (err) {
+        setError(err.message);
+      }
+    };
   }
-  useEffect(() => { refresh(); }, []);
-
-  const enabledCount = useMemo(() => plugins.filter(p => p.enabled).length, [plugins]);
-
-  async function openConversation(id) { if(busy)return; setInput("");
-    try { const data = await getConversation(id); setConversationId(id); setMessages(data.messages.map(m => ({role:m.role,content:m.content}))); setPanel(''); setMobileNav(false); }
-    catch (error) { setNotice(error.message); }
+  async function discover() {
+    const h = await getHealth();
+    setProvider(h.provider);
+    setModels([]);
+    setModel("");
+    const m = await getModels();
+    setModels(m.models);
+    setModel(
+      m.models.find((x) => x.id === m.default)?.id || m.models[0]?.id || "",
+    );
   }
-
-  async function submit(text = input) {
-    const content = text.trim();
-    if (!content || busy) return;
-    const next = [...messages, { role:'user', content }];
-    setMessages(next); setInput(''); setBusy(true); setNotice('');
+  useEffect(() => {
+    guard(async () => {
+      const prefs = await request("/api/workspace");
+      setMemory(prefs.memory);
+      setAgents(prefs.agents);
+      setPlugins((await getPlugins()).plugins);
+      await discover();
+    })();
+  }, []);
+  useEffect(() => {
+    let live = true;
+    const timer = setTimeout(
+      () =>
+        request("/api/history?q=" + encodeURIComponent(query))
+          .then((x) => {
+            if (live) setThreads(x);
+          })
+          .catch(() => setError("History unavailable")),
+      150,
+    );
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [query, revision]);
+  useEffect(() => {
+    if (scroll.current && follow.current)
+      scroll.current.scrollTop = scroll.current.scrollHeight;
+  }, [messages, page, status]);
+  function show(p) {
+    if (busy) return;
+    setMobile(false);
+    setPage(p);
+    setError("");
+    setSaved(false);
+  }
+  function reset(id = null, items = []) {
+    if (busy) return;
+    show("chat");
+    setInput("");
+    setWeb(false);
+    setFile(null);
+    setCid(id);
+    setMessages(items);
+    follow.current = true;
+  }
+  function attach(f) {
+    if (!f) return;
+    if (f.size > 5242880 || !f.size) {
+      setError("Choose a nonempty file up to 5 MB.");
+      return;
+    }
+    setError("");
+    setFile(f);
+  }
+  async function send() {
+    const question = input.trim();
+    if (!question || busy || !model) return;
+    const previous = messages,
+      next = [...previous, { role: "user", content: question }];
+    setBusy(true);
+    setError("");
+    setStatus("Connecting…");
+    setMessages(next);
+    setInput("");
+    follow.current = true;
+    const ctl = new AbortController();
+    abort.current = ctl;
     try {
-      const result = await sendChat(next.slice(-39).map(({role, content}) => ({role, content})), conversationId, selectedModel || undefined);
-      setConversationId(result.conversation_id);
-      setMessages([...next, { role:'assistant', content:result.reply }]);
-      getConversations().then(saved=>setConversations(saved.conversations || [])).catch(()=>setNotice("Reload to refresh history."));
-    } catch (error) {
-      setMessages(messages); setInput(content); setNotice(error.message || "Check your model connection.");
-    } finally { setBusy(false); }
+      const encoded = file
+        ? await new Promise((ok, no) => {
+            const reader = new FileReader();
+            reader.onerror = () => no(Error("Cannot open file"));
+            reader.onload = () => ok(reader.result.split(",")[1]);
+            reader.readAsDataURL(file);
+          })
+        : "";
+      let answer = "";
+      const done = await stream(
+        {
+          question,
+          model,
+          cid,
+          agent,
+          web,
+          name: file?.name || "",
+          file: encoded,
+        },
+        ctl.signal,
+        (event) => {
+          if (event.status) setStatus(event.status);
+          if (event.delta) {
+            answer += event.delta;
+            setStatus("");
+            setMessages([...next, { role: "assistant", content: answer }]);
+          }
+        },
+      );
+      setCid(done.cid);
+      setMessages([
+        ...previous,
+        { role: "user", content: done.question },
+        { role: "assistant", content: answer },
+      ]);
+      setFile(null);
+      setWeb(false);
+      setQuery("");
+      refresh((x) => x + 1);
+    } catch (e) {
+      setMessages(previous);
+      setInput(question);
+      setError(ctl.signal.aborted ? "Stopped. Draft restored." : e.message);
+    } finally {
+      setBusy(false);
+      setStatus("");
+    }
   }
-
-  async function changePlugin(plugin) {
-    try {
-      const result = await togglePlugin(plugin.id, !plugin.enabled);
-      setPlugins(current => current.map(p => p.id === plugin.id ? result.plugin : p));
-    } catch (error) { setNotice(error.message); }
-  }
-
-  async function calculate() {
-    try {
-      const result = await runPlugin('calculator', { expression:calcExpression });
-      setCalcResult(String(result.result.result)); setNotice('');
-    } catch (error) { setNotice(error.message); setCalcResult(null); }
-  }
-
-  function newChat() { if(busy)return; setPanel(""); setInput(""); setMessages([]); setConversationId(null); setNotice(''); setMobileNav(false); }
-  useEffect(()=>{if(messages.length)document.querySelector(".message:last-child")?.scrollIntoView({block:"start"})},[messages.length,busy]);
-  const showWelcome = messages.length === 0;
-
   return (
     <div className="app-shell">
-      {mobileNav && <button className="mobile-scrim" onClick={() => setMobileNav(false)} aria-label="Close navigation" />}
-      <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
-        <div className="brand"><div className="brand-mark"><Command size={20}/></div><div><b>NEXUS</b><span>INTELLIGENCE OS</span></div><button className="icon-btn mobile-close" onClick={() => setMobileNav(false)}><X size={18}/></button></div>
-        <button className="new-chat" onClick={newChat}><Plus size={17}/> New conversation</button>
+      {mobile && (
+        <button
+          className="mobile-scrim"
+          onClick={() => setMobile(false)}
+          aria-label="Dismiss"
+        />
+      )}
+      <aside className={"sidebar " + (mobile ? "sidebar-open" : "")}>
+        <div className="brand">
+          <div className="brand-mark">
+            <Command />
+          </div>
+          <div>
+            <b>NEXUS</b>
+            <span>LOCAL WORKSPACE</span>
+          </div>
+          <button
+            className="icon-btn mobile-close"
+            onClick={() => setMobile(false)}
+          >
+            <X />
+          </button>
+        </div>
+        <button disabled={busy} className="new-chat" onClick={() => reset()}>
+          <Plus size={18} /> New conversation
+        </button>
         <div className="nav-label">WORKSPACE</div>
-        <button className="nav-item active" onClick={() => (setMobileNav(false), setPanel(''))}><MessageSquare size={17}/> AI Chat</button>
-        <div className="nav-label">RECENT CHATS</div>
-        <div className="history-list">{conversations.slice(0,7).map(c => <button className={`history-item ${conversationId === c.id ? 'selected' : ''}`} key={c.id} onClick={() => openConversation(c.id)}><MessageSquare size={13}/><span>{c.title}</span></button>)}</div>
-        <button className="nav-item" onClick={() => (setMobileNav(false), setPanel('agents'))}><Workflow size={17}/> AI Agents <span className="soon">SOON</span></button>
-        <button className="nav-item" onClick={() => (setMobileNav(false), setPanel('models'))}><Brain size={17}/> Model hub</button>
-        <button className="nav-item" onClick={() => (setMobileNav(false), setPanel('plugins'))}><Zap size={17}/> Plugin marketplace <span className="count">{plugins.length}</span></button>
-        <div className="nav-label nav-label-spaced">TOOLS</div>
-        <button className="nav-item" onClick={() => (setMobileNav(false), setPanel('calculator'))}><Calculator size={17}/> Calculator</button>
-        <button className="nav-item" onClick={() => (setMobileNav(false), setPanel('research'))}><Globe2 size={17}/> Research <span className="soon">SOON</span></button>
-        <button className="nav-item" onClick={() => (setMobileNav(false), setPanel('files'))}><FileText size={17}/> File workspace <span className="soon">SOON</span></button>
+        {Object.entries(modes).map(([key, name]) => {
+          const Icon = nav[key];
+          return (
+            <button
+              key={key}
+              disabled={busy}
+              className={"nav-item " + (page === key ? "active" : "")}
+              onClick={() => show(key)}
+            >
+              <Icon size={17} />
+              {name}
+            </button>
+          );
+        })}
+        <div className="nav-label">CHAT HISTORY</div>
+        <label className="find">
+          <Search size={15} />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search chats"
+          />
+        </label>
+        <div className="history-list">
+          {threads.map((t) => (
+            <div className="thread" key={t.id}>
+              <button
+                disabled={busy}
+                className={"history-item " + (cid === t.id ? "selected" : "")}
+                onClick={guard(async () =>
+                  reset(t.id, (await getConversation(t.id)).messages),
+                )}
+              >
+                <span>{t.title}</span>
+              </button>
+              <button
+                title="Rename chat"
+                disabled={busy}
+                onClick={guard(async () => {
+                  const text = prompt("Rename chat", t.title)?.trim();
+                  if (text) {
+                    await mutate("/api/conversations/" + t.id, "PATCH", {
+                      text,
+                    });
+                    refresh((x) => x + 1);
+                  }
+                })}
+              >
+                <Pencil size={13} />
+              </button>
+              <button
+                title="Delete chat"
+                disabled={busy}
+                onClick={guard(async () => {
+                  if (confirm("Delete this conversation permanently?")) {
+                    await mutate("/api/conversations/" + t.id, "DELETE");
+                    if (cid === t.id) reset();
+                    refresh((x) => x + 1);
+                  }
+                })}
+              >
+                <Trash2 size={13} />
+              </button>
+            </div>
+          ))}
+          {!threads.length && (
+            <small>
+              {query ? "No matching chats" : "Your chats will appear here."}
+            </small>
+          )}
+        </div>
         <div className="sidebar-bottom">
-          <div className="system-card"><div className="system-top"><span><Activity size={14}/> SYSTEM STATUS</span><i className={health === 'ok' ? 'dot online' : 'dot'} /></div><b>{health === 'ok' ? 'Model list available' : health === 'offline' ? 'Backend unavailable' : health==='degraded' ? 'Model unavailable' : 'Connecting...'}</b><small>{enabledCount} active plugins · Local workspace</small></div>
-          <button className="nav-item" onClick={() => (setMobileNav(false), setPanel('settings'))}><Settings2 size={17}/> Settings</button>
-          <div className="profile"><div className="avatar">N</div><div><b>NEXUS Workspace</b><small>Personal environment</small></div><ChevronDown size={15}/></div>
+          <div className="profile">
+            <div className="avatar">N</div>
+            <div>
+              <b>NEXUS AI · 0.3.0</b>
+              <small>
+                {provider === "ollama" ? "Ollama" : provider} · SQLite history
+              </small>
+            </div>
+          </div>
         </div>
       </aside>
-
       <main className="main">
-        <header className="topbar"><div className="top-left"><button className="icon-btn mobile-menu" onClick={() => setMobileNav(true)}><Menu size={19}/></button><span className="crumb">Workspace</span><span className="slash">/</span><b>{panel ? panel[0].toUpperCase()+panel.slice(1) : 'AI Chat'}</b></div><div className="top-actions"><span className="provider-pill"><i className={health === 'ok' ? 'dot online' : 'dot'}/>{health === 'ok' ? 'API connected' : 'Not connected'}</span><button className="icon-btn" onClick={() => (setMobileNav(false), setPanel('settings'))} title="Settings"><Settings2 size={18}/></button></div></header>
-
-        {panel === '' && <section className={`chat-area ${showWelcome ? 'welcome' : ''}`}>
-          {showWelcome ? <div className="welcome-content">
-            <div className="orb-wrap"><div className="orb"><Sparkles size={30}/></div><div className="orb-ring ring-one"/><div className="orb-ring ring-two"/></div>
-            <div className="eyebrow"><span/> YOUR INTELLIGENCE WORKSPACE</div>
-            <h1>What can we <em>create</em><br/>together?</h1>
-            <p className="welcome-sub">One place for ideas, code, research and everything you're building.</p>
-            <div className="prompt-grid">{starterPrompts.map(item => <button className="prompt-card" key={item.title} onClick={() => submit(item.text)}><item.icon size={18}/><b>{item.title}</b><span>{item.text}</span></button>)}</div>
-          </div> : <div className="conversation">{messages.map((m, i) => <div className={`message ${m.role}`} key={i}><div className="message-avatar">{m.role === 'assistant' ? <Command size={16}/> : 'Y'}</div><div className="message-body"><b>{m.role === 'assistant' ? 'NEXUS' : 'You'}</b>{m.role==='assistant'?<Answer text={m.content}/>:<p>{m.content}</p>}</div></div>)}{busy && <div className="message assistant"><div className="message-avatar"><Command size={16}/></div><div className="typing"><i/><i/><i/> NEXUS is thinking</div></div>}</div>}
-          <div className="composer-wrap"><form className="composer" onSubmit={e => {e.preventDefault(); submit();}}><textarea disabled={busy} value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => {if(e.key === 'Enter' && !e.shiftKey){e.preventDefault();submit();}}} placeholder="Message NEXUS... ask anything, build anything" rows={2}/><div className="composer-bottom"><div className="composer-tools"><button type="button" title="Attachments (coming soon)" onClick={() => setNotice('File uploads are on the roadmap.')}><Paperclip size={17}/></button><label className="model-select-label"><Sparkles size={13}/><select value={selectedModel} onChange={e => setSelectedModel(e.target.value)} aria-label="Choose model"><option value="">Default model</option>{models.map(m => <option key={m.id} value={m.id}>{m.id}</option>)}</select></label></div><button className="send-btn" disabled={!input.trim() || busy} type="submit"><ArrowUp size={18}/></button></div></form><div className="composer-hint">{selectedModel || 'Start Ollama and refresh'} <span>Enter to send · Shift + Enter for new line</span></div></div>
-          {notice && <div className="notice">{notice}<button onClick={() => setNotice('')}><X size={14}/></button></div>}
-        </section>}
-
-        {panel === 'plugins' && <section className="panel-page"><div className="page-heading"><div className="eyebrow">EXTEND YOUR WORKSPACE</div><h1>Plugin <em>marketplace</em></h1><p>Turn capabilities on or off. New plugins can be added through the backend registry.</p></div><div className="plugin-list">{plugins.map(p => <div className="plugin-card" key={p.id}><div className="plugin-icon"><Zap size={20}/></div><div className="plugin-info"><b>{p.name}</b><span>{p.description}</span><small>{p.category} · v{p.version}</small></div><button className={`toggle ${p.enabled ? 'enabled' : ''}`} onClick={() => changePlugin(p)} aria-label={`Toggle ${p.name}`}><i/></button></div>)}</div></section>}
-
-        {panel && notice && <div className="notice">{notice}<button onClick={()=>setNotice("")}>Dismiss</button></div>}
-        {panel === 'calculator' && <section className="panel-page"><div className="page-heading"><div className="eyebrow">BUILT-IN TOOL</div><h1>Smart <em>calculator</em></h1><p>Runs through the NEXUS calculator plugin on your backend.</p></div><div className="tool-card"><label>Expression</label><input value={calcExpression} onChange={e => setCalcExpression(e.target.value)} onKeyDown={e => e.key === 'Enter' && calculate()}/><button className="primary-btn" onClick={calculate}><Calculator size={16}/> Calculate</button>{calcResult !== null && <div className="calc-result"><small>RESULT</small><strong>{calcResult}</strong></div>}</div></section>}
-
-        {panel && !['plugins','calculator'].includes(panel) && <section className="panel-page"><div className="page-heading"><div className="eyebrow">NEXUS WORKSPACE</div><h1>{panel === 'models' ? 'Model' : panel === 'settings' ? 'Workspace' : panel[0].toUpperCase()+panel.slice(1)} <em>{panel === 'models' ? 'hub' : panel === 'settings' ? 'settings' : 'module'}</em></h1><p>{panel === 'models' ? 'Choose and configure the AI provider in backend/.env. Provider credentials stay on the server.' : 'This module is part of the extensible NEXUS architecture.'}</p></div><div className="tool-card"><div className="module-icon"><Shield size={22}/></div><h3>{panel === 'models' ? 'Provider configuration' : 'Foundation module'}</h3><p>{panel === 'models' ? 'Supported now: OpenAI-compatible APIs and Ollama. Set AI_PROVIDER and model details in backend/.env, then restart the backend.' : 'This module is scaffolded for future development. The plugin system is live and ready to expand.'}</p><code>backend/.env · backend/app/plugins/</code></div></section>}
+        <header className="topbar">
+          <div className="top-left">
+            <button
+              className="icon-btn mobile-menu"
+              onClick={() => setMobile(true)}
+            >
+              <Menu size={20} />
+            </button>
+            <span className="crumb">Workspace /</span>
+            <b>{modes[page]}</b>
+          </div>
+          <button className="provider-pill" onClick={() => show("models")}>
+            <i className={"dot " + (model ? "online" : "")} />
+            {model || "Choose model"}
+          </button>
+        </header>
+        {error && (
+          <div className="notice" role="alert">
+            {error}
+            <button onClick={() => setError("")}>
+              <X size={16} />
+            </button>
+          </div>
+        )}
+        {page === "chat" ? (
+          <section
+            className={"chat-area " + (!messages.length ? "welcome" : "")}
+          >
+            <div
+              ref={scroll}
+              className="scroll"
+              onScroll={(e) => {
+                const el = e.currentTarget;
+                follow.current =
+                  el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+              }}
+            >
+              {!messages.length ? (
+                <div className="welcome-content">
+                  <div className="orb-wrap">
+                    <div className="orb">
+                      <Sparkles size={32} />
+                    </div>
+                    <div className="orb-ring ring-one" />
+                    <div className="orb-ring ring-two" />
+                  </div>
+                  <h1>
+                    What can we <em>create</em> together?
+                  </h1>
+                  <p className="welcome-sub">
+                    Start with a question, a document or a few lines of code.
+                  </p>
+                  <div className="prompt-grid">
+                    {starters.map(([Icon, title, desc, prefill], i) => (
+                      <button
+                        className="prompt-card"
+                        key={title}
+                        onClick={() => {
+                          if (i === 3) return show("memory");
+                          setInput(prefill);
+                          setWeb(i === 2);
+                          setAgent(i === 0 ? "code" : "general");
+                          if (i === 1) upload.current.click();
+                          box.current.focus();
+                        }}
+                      >
+                        <Icon size={19} />
+                        <b>{title}</b>
+                        <span>{desc}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="conversation">
+                  {messages.map((m, i) => (
+                    <div key={i} className={"message " + m.role}>
+                      <div className="message-avatar">
+                        {m.role === "user" ? "Y" : <Command size={15} />}
+                      </div>
+                      <div className="message-body">
+                        <b>{m.role === "user" ? "You" : "NEXUS"}</b>
+                        {m.role === "user" ||
+                        (busy && i === messages.length - 1) ? (
+                          <p>{m.content}</p>
+                        ) : (
+                          <Answer text={m.content} />
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                  {status && <div className="typing">{status}</div>}
+                </div>
+              )}
+            </div>
+            <div className="composer-wrap">
+              <form
+                className="composer"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  send();
+                }}
+              >
+                {file && (
+                  <button
+                    type="button"
+                    className="chip"
+                    disabled={busy}
+                    onClick={() => setFile(null)}
+                  >
+                    {file.name} <X size={15} />
+                  </button>
+                )}
+                {web && (
+                  <small>
+                    Web sends up to 400 characters of this question to
+                    DuckDuckGo.
+                  </small>
+                )}
+                <textarea
+                  ref={box}
+                  disabled={busy}
+                  rows={2}
+                  maxLength={8000}
+                  placeholder="Message NEXUS…"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (
+                      e.key === "Enter" &&
+                      !e.shiftKey &&
+                      !e.nativeEvent.isComposing
+                    ) {
+                      e.preventDefault();
+                      send();
+                    }
+                  }}
+                />
+                <input
+                  type="file"
+                  ref={upload}
+                  hidden
+                  onChange={(e) => {
+                    attach(e.target.files[0]);
+                    e.target.value = "";
+                  }}
+                />
+                <div className="composer-bottom">
+                  <div className="composer-tools">
+                    <button
+                      type="button"
+                      title="Attach file"
+                      disabled={busy}
+                      onClick={() => upload.current.click()}
+                    >
+                      <Paperclip size={17} />
+                    </button>
+                    <button
+                      type="button"
+                      className={web ? "chip on" : "chip"}
+                      aria-pressed={web}
+                      disabled={busy}
+                      onClick={() => setWeb(!web)}
+                    >
+                      <Globe2 size={15} />
+                      Web
+                    </button>
+                    <select
+                      aria-label="Agent"
+                      disabled={busy}
+                      value={agent}
+                      onChange={(e) => setAgent(e.target.value)}
+                    >
+                      <option value="general">General</option>
+                      <option value="code">Coding</option>
+                      {agents.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Choose model"
+                      disabled={busy}
+                      value={model}
+                      onChange={(e) => setModel(e.target.value)}
+                    >
+                      {models.map((m) => (
+                        <option key={m.id}>{m.id}</option>
+                      ))}
+                    </select>
+                  </div>
+                  {busy ? (
+                    <button
+                      className="send-btn"
+                      type="button"
+                      title="Stop"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        abort.current.abort();
+                      }}
+                    >
+                      <Square size={14} />
+                    </button>
+                  ) : (
+                    <button
+                      className="send-btn"
+                      disabled={!input.trim() || !model}
+                      title="Send"
+                    >
+                      <ArrowUp size={19} />
+                    </button>
+                  )}
+                </div>
+              </form>
+              <div className="composer-hint">
+                {provider !== "ollama"
+                  ? "Remote mode sends prompts, memory and document excerpts to the provider."
+                  : file
+                    ? "One turn only · first 5,000 text characters or one vision image"
+                    : "PDF, DOCX, XLSX, text, code or image · 5 MB maximum"}
+              </div>
+            </div>
+          </section>
+        ) : (
+          <section className="panel-page">
+            <div className="page-heading">
+              <div className="eyebrow">NEXUS WORKSPACE</div>
+              <h1>{modes[page]}</h1>
+            </div>
+            {page === "agents" && (
+              <>
+                <p>
+                  Choose a prompt profile in chat. Agents can guide replies and
+                  review code. They do not run commands.
+                </p>
+                <form
+                  className="tool-card"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const form = e.target;
+                    guard(async () => {
+                      const data = await mutate(
+                        "/api/agents",
+                        "POST",
+                        Object.fromEntries(new FormData(form)),
+                      );
+                      setAgents(data.agents);
+                      setAgent(String(data.agents.at(-1).id));
+                      form.reset();
+                    })();
+                  }}
+                >
+                  <input
+                    name="name"
+                    placeholder="Agent name"
+                    required
+                    maxLength={36}
+                  />
+                  <textarea
+                    name="text"
+                    placeholder="Instructions for this agent"
+                    required
+                    maxLength={800}
+                  />
+                  <button className="primary-btn">Create agent</button>
+                </form>
+                {agents.map((a) => (
+                  <div className="plugin-card" key={a.id}>
+                    <button
+                      onClick={() => {
+                        setAgent(String(a.id));
+                        show("chat");
+                      }}
+                    >
+                      {a.name} · Use in chat
+                    </button>
+                    <button
+                      title="Delete agent"
+                      onClick={guard(async () => {
+                        if (confirm("Delete this agent?")) {
+                          setAgents(
+                            (await mutate("/api/agents/" + a.id, "DELETE"))
+                              .agents,
+                          );
+                          if (agent === String(a.id)) setAgent("general");
+                        }
+                      })}
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                ))}
+              </>
+            )}
+            {page === "memory" && (
+              <div className="tool-card">
+                <p>
+                  Saved preferences apply to every chat, including remote
+                  providers. Leave blank and save to clear. Avoid passwords and
+                  sensitive details.
+                </p>
+                <textarea
+                  rows={5}
+                  maxLength={800}
+                  placeholder="Explain Java in Hinglish with short examples."
+                  value={memory}
+                  onChange={(e) => {
+                    setMemory(e.target.value);
+                    setSaved(false);
+                  }}
+                />
+                <button
+                  className="primary-btn"
+                  onClick={guard(async () => {
+                    setMemory(
+                      (await mutate("/api/memory", "PUT", { text: memory }))
+                        .memory,
+                    );
+                    setSaved(true);
+                  })}
+                >
+                  {saved ? "Saved" : "Save memory"}
+                </button>
+              </div>
+            )}
+            {page === "models" && (
+              <div className="tool-card">
+                <p>Provider · {provider}</p>
+                {models.map((m) => (
+                  <button
+                    key={m.id}
+                    className="chip"
+                    onClick={() => {
+                      setModel(m.id);
+                      show("chat");
+                    }}
+                  >
+                    {m.id} {model === m.id && <Check size={16} />}
+                  </button>
+                ))}
+                <button className="primary-btn" onClick={guard(discover)}>
+                  <RefreshCw size={14} /> Refresh models
+                </button>
+                {provider === "ollama" && (
+                  <>
+                    <p>
+                      Optional downloads in PowerShell. Refresh models after
+                      installing. For coding on a larger model
+                    </p>
+                    <code>ollama pull qwen2.5-coder:7b</code>
+                    <p>For image questions</p>
+                    <code>ollama pull gemma3:4b</code>
+                  </>
+                )}
+              </div>
+            )}
+            {page === "plugins" &&
+              plugins.map((p) => (
+                <div className="plugin-card" key={p.id}>
+                  <div className="plugin-info">
+                    <b>{p.name}</b>
+                    <span>{p.description}</span>
+                  </div>
+                  <button
+                    aria-label={"Toggle " + p.name}
+                    className={"toggle " + (p.enabled ? "enabled" : "")}
+                    onClick={guard(async () => {
+                      const res = await togglePlugin(p.id, !p.enabled);
+                      setPlugins(
+                        plugins.map((x) => (x.id === p.id ? res.plugin : x)),
+                      );
+                    })}
+                  >
+                    <i />
+                  </button>
+                </div>
+              ))}
+            {page === "calculator" && (
+              <form
+                className="tool-card"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setResult("");
+                  guard(async () =>
+                    setResult(
+                      String(
+                        (await runPlugin("calculator", { expression: expr }))
+                          .result.result,
+                      ),
+                    ),
+                  )();
+                }}
+              >
+                <label>Expression</label>
+                <input value={expr} onChange={(e) => setExpr(e.target.value)} />
+                <button className="primary-btn">Calculate</button>
+                <strong>{result}</strong>
+              </form>
+            )}
+          </section>
+        )}
       </main>
     </div>
   );
