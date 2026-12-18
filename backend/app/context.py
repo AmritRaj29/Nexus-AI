@@ -127,9 +127,9 @@ def search(query, backend="duckduckgo"):
             for p in sorted(pages, key=lambda x: x.get("index", 99))
         ]
     else:
-        from ddgs import DDGS
+        from app.providers.web import lookup
 
-        results = DDGS(timeout=5).text(query, backend=backend, max_results=5)
+        results = lookup(query, backend)
     sources = {}
     for row in results:
         url = str(row.get("href") or "").strip()

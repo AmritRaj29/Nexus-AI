@@ -1,6 +1,9 @@
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+
 class Settings(BaseSettings):
+    brave_api_key: SecretStr | None = None
     ai_provider: str = "ollama"
     openai_api_key: str = ""
     openai_base_url: str = "https://api.openai.com/v1"
@@ -10,5 +13,6 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173"
     database_path: str = "./nexus.db"
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
 
 settings = Settings()

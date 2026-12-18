@@ -1,0 +1,23 @@
+name: Direct search providers
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [backend/check_provider.py, backend/app/providers/web.py]
+permissions:
+  contents: read
+jobs:
+  search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: [duckduckgo, brave]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r backend/requirements.txt
+      - run: python backend/check_provider.py ${{ matrix.provider }}
