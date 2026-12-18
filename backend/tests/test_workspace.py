@@ -148,6 +148,8 @@ class NewFeatures(test_api.WorkspaceFixture):
         async def reply(model, messages):
             self.selected = model
             self.image = messages[-1]["images"][0]
+            self.instructions = messages[0]["content"]
+            self.prompt = messages[-1]["content"]
             yield "Picture"
 
         with patch("app.workspace.search") as search, patch(
@@ -157,15 +159,28 @@ class NewFeatures(test_api.WorkspaceFixture):
                 "/api/stream",
                 json=dict(
                     model="text",
-                    question="Read it",
+                    question="Read it in Hinglish",
                     file=base64.b64encode(buf.getvalue()).decode(),
                     name="image.png",
                 ),
             )
         search.assert_not_called()
         self.assertEqual(self.selected, "gemma3:4b")
-        self.assertTrue(base64.b64decode(self.image).startswith(bytes([255, 216])))
+        self.assertTrue(base64.b64decode(self.image).startswith(b"\x89PNG"))
+        self.assertIn("checkmark", self.instructions)
+        self.assertIn("Roman Hindi", self.prompt)
+        self.assertNotIn("Roman Hindi", r.text)
         self.assertIn("Picture", r.text)
+
+    def test_screenshot_detail(self):
+        from PIL import Image
+        from app.context import extract
+        buf = BytesIO()
+        Image.new("RGB", (1513, 944)).save(buf, format="PNG")
+        _, image = extract("screen.png", base64.b64encode(buf.getvalue()).decode())
+        with Image.open(BytesIO(base64.b64decode(image))) as result:
+            self.assertEqual(result.size, (1513, 944))
+            self.assertEqual(result.format, "PNG")
 
     def test_install_requires_explicit_choice(self):
         self.assertEqual(self.client.post("/api/vision/install").status_code, 400)

@@ -1,6 +1,6 @@
 # NEXUS AI
 
-**A local-first AI workspace for coding and conversation** · [v0.3.5](CHANGELOG.md) · [Builds and Windows downloads](https://github.com/AmritRaj29/Nexus-AI/actions/workflows/checks.yml)
+**A local-first AI workspace for coding and conversation** · [v0.3.6](CHANGELOG.md) · [Builds and Windows downloads](https://github.com/AmritRaj29/Nexus-AI/actions/workflows/checks.yml)
 
 NEXUS runs a chat interface on your computer. Choose an installed Ollama model, ask a coding question, copy a highlighted snippet, and reopen the conversation later. The default setup uses Qwen 2.5 3B and needs no paid API key.
 

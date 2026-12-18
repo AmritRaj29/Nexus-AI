@@ -51,6 +51,12 @@ if __name__ == "__main__":
             except Exception as exc:
                 print(name, "FAIL", type(exc).__name__)
                 failed = True
+        if failed:
+            if not settings.nexus_serpapi_key:
+                print("Optional: run SETUP-SEARCH.cmd to use your own SerpApi key, then restart NEXUS.")
+                print("Without a key, use Web > Open in browser and Paste browser results.")
+            else:
+                print("Check provider messages, account quota and network. Never share your key.")
         sys.exit(int(failed))
     else:
         check(sys.argv[1])

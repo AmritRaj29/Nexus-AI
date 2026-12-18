@@ -19,9 +19,14 @@ def extract(name, encoded):
         with Image.open(stream) as im:
             if im.width * im.height > 16000000:
                 raise ValueError("Image too large")
-            im.thumbnail((1280, 1280))
+            im.thumbnail((1920, 1920), Image.Resampling.LANCZOS)
             out = BytesIO()
-            im.convert("RGB").save(out, "JPEG", quality=88)
+            rgb = im.convert("RGB")
+            if im.format == "PNG":
+                rgb.save(out, "PNG")
+            if not out.tell() or out.tell() > 5 * 1024 * 1024:
+                out = BytesIO()
+                rgb.save(out, "JPEG", quality=94, subsampling=0)
             return "", base64.b64encode(out.getvalue()).decode()
     if ext in {".docx", ".xlsx"}:
         with ZipFile(stream) as z:
@@ -112,7 +117,7 @@ def search(query, backend="duckduckgo"):
                 "format": "json",
             },
             headers={
-                "User-Agent": "NexusAI/0.3.5 (https://github.com/AmritRaj29/Nexus-AI)"
+                "User-Agent": "NexusAI/0.3.6 (https://github.com/AmritRaj29/Nexus-AI)"
             },
             timeout=6,
         )

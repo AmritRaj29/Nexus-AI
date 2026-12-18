@@ -74,6 +74,20 @@ class SearchTests(test_api.WorkspaceFixture):
                     search("Example", "brave")
             self.assertEqual(get.call_count, 1)
 
+    def test_ddg_challenge_pauses_route(self):
+        with patch.object(httpx, "get", return_value=rsp(202, text='<form id="challenge-form">')) as get:
+            with self.assertRaisesRegex(web.SearchUnavailable, "verification page"):
+                search("Example", "duckduckgo")
+            with self.assertRaisesRegex(web.SearchUnavailable, "paused"):
+                search("Example", "duckduckgo")
+            self.assertEqual(get.call_count, 1)
+
+    def test_no_assumed_retry_header(self):
+        with self.assertRaisesRegex(web.SearchUnavailable, "NEXUS default"):
+            web.check_response("brave", rsp(429))
+        with self.assertRaisesRegex(web.SearchUnavailable, "45s .*provider"):
+            web.check_response("brave", rsp(429, headers={"Retry-After":"45"}))
+
     def test_provider_lock(self):
         with patch(
             "app.workspace.search", side_effect=web.SearchUnavailable("HTTP 202")

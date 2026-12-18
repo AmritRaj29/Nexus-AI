@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.6
+- Distinguish DuckDuckGo verification pages from other HTTP 202 responses. Report local versus provider rate limits.
+- Preserve screenshot detail and ask the vision model to distinguish checked items, app versions and vision labels.
+- Explain optional search setup when a direct provider check fails.
+
 ## 0.3.5
 - Show per-layer byte progress and time since the last change during vision downloads.
 - Stop stalled streams after three minutes without progress and offer a manual retry.

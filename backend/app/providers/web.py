@@ -102,7 +102,8 @@ cooldown = {}
 
 def check_response(provider, response):
     if response.status_code == 429:
-        header = response.headers.get("retry-after", "120")
+        header = response.headers.get("retry-after", "")
+        source = "provider Retry-After"
         try:
             seconds = int(header)
         except ValueError:
@@ -110,9 +111,10 @@ def check_response(provider, response):
                 seconds = int(parsedate_to_datetime(header).timestamp() - time.time())
             except (ValueError, TypeError, OverflowError):
                 seconds = 120
+                source = "NEXUS default"
         cooldown[provider] = time.monotonic() + max(1, seconds)
         raise SearchUnavailable(
-            f"rate limited (HTTP 429). Retry after {max(1,seconds)}s"
+            f"rate limited (HTTP 429). Wait {max(1,seconds)}s ({source})"
         )
     response.raise_for_status()
 
@@ -123,7 +125,7 @@ def lookup(query, provider):
         key = "serpapi"
     remaining = cooldown.get(key, 0) - time.monotonic()
     if remaining > 0:
-        raise SearchUnavailable(f"rate limited. Retry after {int(remaining)+1}s")
+        raise SearchUnavailable(f"rate limited or paused. Retry after {int(remaining)+1}s")
     if key == "serpapi":
         return serp.query(provider, query)
     if provider == "instant":
@@ -137,7 +139,7 @@ def lookup(query, provider):
 
 def web_results(query, provider):
     headers = {
-        "User-Agent": "NexusAI/0.3.5 (+https://github.com/AmritRaj29/Nexus-AI)",
+        "User-Agent": "NexusAI/0.3.6 (+https://github.com/AmritRaj29/Nexus-AI)",
         "Accept-Language": "en-US,en;q=0.9",
     }
     params = {"q": query}
@@ -166,6 +168,13 @@ def web_results(query, provider):
     url = "https://lite.duckduckgo.com/lite/"
     response = httpx.get(url, params=params, headers=headers, timeout=6)
     check_response(provider, response)
+    if response.status_code == 202:
+        # A challenge may also contain links. Never present these as search hits.
+        body = response.text.lower()
+        challenge = any(marker in body for marker in ("challenge-form", "anomaly-modal", "captcha"))
+        reason = "verification page" if challenge else "no confirmed results"
+        cooldown[provider] = time.monotonic() + 120
+        raise SearchUnavailable(f"HTTP 202 ({reason}). NEXUS will pause this route for 120s.")
     if response.status_code != 200:
         raise SearchUnavailable(f"HTTP {response.status_code}")
     return parse_page(provider, response.text)
