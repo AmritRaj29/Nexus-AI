@@ -1,0 +1,11 @@
+{
+  "id": "calculator",
+  "name": "Calculator",
+  "description": "Evaluate basic arithmetic expressions safely.",
+  "version": "1.0.0",
+  "category": "Utilities",
+  "enabled_by_default": true,
+  "input_schema": {
+    "expression": "string"
+  }
+}

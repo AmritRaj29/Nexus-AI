@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+*.db*
+*.sqlite*
+*.log
+*.zip
+*.pem
+*.key
+.venv/
+__pycache__/
+*.pyc
+node_modules/
+dist/
+.vscode/
+.idea/
+.DS_Store
