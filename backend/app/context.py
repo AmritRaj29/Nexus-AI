@@ -72,19 +72,57 @@ def extract(name, encoded):
     return text.strip(), None
 
 
-def search(query):
-    from ddgs import DDGS
+def search(query, backend="duckduckgo"):
+    """Return safe, deduplicated snippets, never arbitrary result-page content."""
+    if backend == "wikipedia":
+        import httpx
 
-    results = DDGS(timeout=10).text(query, backend="duckduckgo", max_results=4)
-    sources = []
-    for row in results:
-        url = row.get("href", "")
-        if (
-            urlsplit(url).scheme in ("https", "http")
-            and urlsplit(url).hostname
-            and not any(c in url for c in "<>\r\n ")
-        ):
-            sources.append(
-                (url, str(row.get("title", ""))[:100], str(row.get("body", ""))[:350])
+        response = httpx.get(
+            "https://en.wikipedia.org/w/api.php",
+            params={
+                "action": "query",
+                "generator": "search",
+                "gsrsearch": query,
+                "gsrlimit": 4,
+                "prop": "extracts",
+                "exintro": 1,
+                "explaintext": 1,
+                "exchars": 350,
+                "format": "json",
+            },
+            headers={
+                "User-Agent": "NexusAI/0.3.1 (https://github.com/AmritRaj29/Nexus-AI)"
+            },
+            timeout=6,
+        )
+        response.raise_for_status()
+        pages = response.json().get("query", {}).get("pages", {}).values()
+        results = [
+            dict(
+                href=f"https://en.wikipedia.org/?curid={p['pageid']}",
+                title=p["title"],
+                body=p.get("extract", ""),
             )
-    return sources[:4]
+            for p in sorted(pages, key=lambda x: x.get("index", 99))
+        ]
+    else:
+        from ddgs import DDGS
+
+        results = DDGS(timeout=5).text(query, backend=backend, max_results=5)
+    sources = {}
+    for row in results:
+        url = str(row.get("href") or "").strip()
+        body = " ".join(str(row.get("body") or "").split())[:350]
+        try:
+            parsed = urlsplit(url)
+        except ValueError:
+            continue
+        if (
+            parsed.scheme in ("https", "http")
+            and parsed.hostname
+            and not parsed.username
+            and not any(c.isspace() or c in "<>" for c in url)
+            and body
+        ):
+            sources[url] = (url, str(row.get("title", ""))[:100], body)
+    return list(sources.values())[:4]

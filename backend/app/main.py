@@ -15,7 +15,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="NEXUS AI API", version="0.3.0", lifespan=lifespan)
+app = FastAPI(title="NEXUS AI API", version="0.3.1", lifespan=lifespan)
 origins = [x.strip() for x in settings.cors_origins.split(",") if x.strip()]
 app.add_middleware(
     CORSMiddleware,
@@ -45,7 +45,7 @@ async def health():
     result = {
         "status": "ok",
         "app": "NEXUS AI",
-        "version": "0.3.0",
+        "version": "0.3.1",
         "provider": settings.ai_provider,
     }
     if settings.ai_provider.lower() == "ollama":
@@ -168,6 +168,9 @@ async def execute_plugin(plugin_id: str, request: PluginRun):
 
 from app.workspace import router
 
+from app.vision import router as vision_router
+
+app.include_router(vision_router)
 app.include_router(router)
 
 from fastapi.staticfiles import StaticFiles

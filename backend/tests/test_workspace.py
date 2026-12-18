@@ -89,12 +89,7 @@ class NewFeatures(test_api.WorkspaceFixture):
             name="pic.png",
             file=base64.b64encode(buf.getvalue()).decode(),
         )
-        with patch(
-            "app.workspace.httpx.AsyncClient.post",
-            new=AsyncMock(
-                return_value=Mock(json=lambda: {"capabilities": ["completion"]})
-            ),
-        ):
+        with patch("app.workspace.choose", return_value=None):
             self.assertEqual(
                 self.client.post("/api/stream", json=payload).status_code, 400
             )

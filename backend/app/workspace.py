@@ -1,3 +1,4 @@
+from app.vision import choose
 import asyncio
 import json
 import httpx
@@ -186,18 +187,15 @@ async def stream(data: Turn, request: Request):
         if image:
             if not local:
                 raise HTTPException(400, "Select local Ollama for image analysis.")
-            async with httpx.AsyncClient(timeout=15, trust_env=False) as client:
-                try:
-                    info = await client.post(
-                        settings.ollama_base_url.rstrip("/") + "/api/show",
-                        json={"model": data.model},
-                    )
-                    if "vision" not in info.json().get("capabilities", []):
-                        raise HTTPException(
-                            400, "Choose a vision model such as gemma3:4b in Model hub."
-                        )
-                except (httpx.HTTPError, ValueError):
-                    raise HTTPException(503, "Cannot verify vision support.")
+            selected = await choose(data.model)
+            if not selected:
+                raise HTTPException(
+                    400,
+                    "No vision model installed. Click Install vision in Model hub and retry this attachment.",
+                )
+            data.model = selected
+            note = f"Reading image with {selected}…"
+            saved += f" (vision: {selected})"
             user["images"] = [image]
         else:
             user["content"] = (
@@ -212,16 +210,22 @@ async def stream(data: Turn, request: Request):
             if note:
                 yield event(status=note)
             if data.web:
-                yield event(status="Searching the web…")
-                try:
-                    sources = await asyncio.wait_for(
-                        asyncio.to_thread(search, question[:400]), 18
-                    )
-                except Exception:
-                    sources = []
+                sources = []
+                for provider in ("duckduckgo", "brave", "wikipedia"):
+                    if await request.is_disconnected():
+                        return
+                    yield event(status=f"Searching {provider.title()}…")
+                    try:
+                        sources = await asyncio.wait_for(
+                            asyncio.to_thread(search, question[:400], provider), 7
+                        )
+                    except Exception:
+                        continue
+                    if sources:
+                        break
                 if not sources:
                     yield event(
-                        error="No search results. Retry or turn Web off to ask the model directly."
+                        error="No search results from DuckDuckGo, Brave or Wikipedia. Check your connection. Retry or turn Web off to ask the model directly."
                     )
                     return
                 snippets = "\n".join(
@@ -231,7 +235,9 @@ async def stream(data: Turn, request: Request):
                 user["content"] = (
                     "Search snippets:\n" + snippets + "\n\n" + user["content"]
                 )
-                yield event(status=f"Using {len(sources)} web results.")
+                yield event(
+                    status=f"Using {len(sources)} results from {provider.title()}."
+                )
             async for piece in tokens(data.model, messages):
                 if await request.is_disconnected():
                     return
@@ -241,7 +247,7 @@ async def stream(data: Turn, request: Request):
             if not answer.strip():
                 raise RuntimeError()
             if data.web:
-                links = "\n\n**Search sources**\n\n" + "\n".join(
+                links = f"\n\n**Search sources ({provider.title()})**\n\n" + "\n".join(
                     f"{i}. <{url}>" for i, (url, _, _) in enumerate(sources, 1)
                 )
                 answer += links
