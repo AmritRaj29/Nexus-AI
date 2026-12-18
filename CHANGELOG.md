@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2
+- Add provider selection, direct browser links and independent Windows diagnostics.
+- Support DuckDuckGo Instant Answers and HTML result parsing.
+- Add an optional server-side Brave API key, public results parsing and a rate-limit cooldown.
+
 ## 0.3.1
 - Fall back across search providers and include named source links.
 - Add an optional Gemma 3 4B installer with progress, cancellation and local capability checks.

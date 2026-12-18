@@ -1,6 +1,6 @@
 # NEXUS AI
 
-**A local-first AI workspace for coding and conversation** · [v0.3.1](CHANGELOG.md) · [Builds and Windows downloads](https://github.com/AmritRaj29/Nexus-AI/actions/workflows/checks.yml)
+**A local-first AI workspace for coding and conversation** · [v0.3.2](CHANGELOG.md) · [Builds and Windows downloads](https://github.com/AmritRaj29/Nexus-AI/actions/workflows/checks.yml)
 
 NEXUS runs a chat interface on your computer. Choose an installed Ollama model, ask a coding question, copy a highlighted snippet, and reopen the conversation later. The default setup uses Qwen 2.5 3B and needs no paid API key.
 
@@ -22,6 +22,15 @@ Text extraction covers selectable PDF text (first 30 pages), DOCX, XLSX (first f
 ## Upgrade from 0.2.x or 0.3.0 on Windows
 
 Stop the running app with Ctrl+C. Extract the complete Windows build into the folder containing the existing START-NEXUS.cmd, replacing matching app files. Run that launcher with internet available for dependencies. An upgrade from 0.2.x makes a plaintext backup beside the database (normally nexus.db.before-0.3). Keep it private. The launcher reuses the installed default model.
+
+## Direct search checks
+
+Enable **Web** and pick **DuckDuckGo** or **Brave** to restrict the request to one provider. Auto keeps the cross-provider fallback. The browser link opens your query separately and does not import a result.
+
+- **DuckDuckGo** tries [Instant Answers](https://api.duckduckgo.com/) for supported topics, then the public HTML page. An Instant Answer is a topic summary, not a full list of web results. The HTML page can return HTTP 202.
+- **Brave** uses a public results page unless you configure the [official Web Search API](https://api-dashboard.search.brave.com/documentation/services/web-search). A public request may be rate limited (HTTP 429). NEXUS respects Retry-After and pauses retries for two minutes if the header is missing.
+- For API mode, set `BRAVE_API_KEY` in your local `backend/.env` and restart NEXUS. If needed, copy `.env.example` to `.env` first. Never commit a real key. API calls may count against your account plan, including in Auto mode.
+- After launching this build, run **CHECK-SEARCH.cmd** for a direct check on your network. It sends a fixed public query to each provider and reports each separately, without a model or cross-provider fallback. A passing topic check does not guarantee other queries will work.
 
 ## Verify the integrations
 

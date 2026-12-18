@@ -23,6 +23,8 @@ jobs:
           name: NEXUS-Windows
           path: |
             START-NEXUS.cmd
+            CHECK-SEARCH.cmd
+            backend/check_provider.py
             launch.py
             backend/app/
             !backend/app/**/__pycache__/

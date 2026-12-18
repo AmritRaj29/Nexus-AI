@@ -1237,3 +1237,7 @@ button {
 .web-choice small {
   margin: 0;
 }
+.open-search {
+  color: #c2afff;
+  text-decoration: underline;
+}

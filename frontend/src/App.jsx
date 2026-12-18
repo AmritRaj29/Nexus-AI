@@ -574,6 +574,28 @@ export default function App() {
                     </small>
                   </div>
                 )}
+                {web &&
+                  (engine === "duckduckgo" || engine === "brave") &&
+                  input.trim() &&
+                  !busy && (
+                    <small>
+                      <a
+                        className="open-search"
+                        rel="noopener noreferrer"
+                        target="_blank"
+                        href={
+                          (engine === "brave"
+                            ? "https://search.brave.com/search?q="
+                            : "https://duckduckgo.com/?q=") +
+                          encodeURIComponent(input.trim().slice(0, 400))
+                        }
+                      >
+                        Open {engine === "brave" ? "Brave" : "DuckDuckGo"} in
+                        browser ↗
+                      </a>{" "}
+                      · Browser results stay in that tab.
+                    </small>
+                  )}
                 <textarea
                   ref={box}
                   disabled={busy}
