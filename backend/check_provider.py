@@ -4,6 +4,7 @@ import sys
 import httpx
 from app.context import search
 from app.config import settings
+from app.providers import serp
 from app.providers.web import SearchUnavailable
 from urllib.parse import urlsplit
 
@@ -33,7 +34,12 @@ def check(provider):
 
 if __name__ == "__main__":
     if sys.argv[1] == "both":
-        print("Brave mode:", "API" if settings.brave_api_key else "browser")
+        print(
+            "Engines via SerpApi:",
+            [p for p in ("duckduckgo", "brave") if serp.enabled(p)],
+        )
+        if settings.brave_api_key:
+            print("Brave uses the official API")
         failed = False
         for name in ["duckduckgo", "brave"]:
             try:

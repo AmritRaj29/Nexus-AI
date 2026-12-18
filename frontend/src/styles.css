@@ -1241,3 +1241,28 @@ button {
   color: #c2afff;
   text-decoration: underline;
 }
+.import {
+  padding: 6px 0;
+  color: #c5b3fa;
+  font-size: 12px;
+  max-height: 155px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.import summary {
+  cursor: pointer;
+}
+.import input {
+  width: 100%;
+  background: #0a0d15;
+  padding: 9px;
+  border-radius: 6px;
+}
+.import p {
+  color: #adaac2;
+  margin: 4px 0;
+}
+.import button {
+  float: right;
+  padding: 0 6px;
+}

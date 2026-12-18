@@ -1,3 +1,4 @@
+from app.providers import serp
 from typing import Literal
 from app.providers.web import SearchUnavailable
 import re
@@ -90,7 +91,17 @@ def history(q: str = ""):
     return [dict(row) for row in rows]
 
 
+from pydantic import HttpUrl
+
+
+class Snippet(BaseModel):
+    href: HttpUrl
+    title: str = Field(min_length=1, max_length=100)
+    body: str = Field(min_length=12, max_length=350)
+
+
 class Turn(BaseModel):
+    pasted: list[Snippet] = Field(default_factory=list, max_length=4)
     question: str = Field(min_length=1, max_length=8000)
     cid: int | None = None
     model: str = Field(min_length=1, max_length=150)
@@ -148,6 +159,12 @@ def event(**fields):
 
 @router.post("/stream")
 async def stream(data: Turn, request: Request):
+    if data.pasted and (
+        not data.web
+        or data.engine not in ("duckduckgo", "brave")
+        or any(r.href.username or r.href.password for r in data.pasted)
+    ):
+        raise HTTPException(400, "Invalid pasted source selection.")
     question = data.question.strip()
     if not question:
         raise HTTPException(422, "Enter a question.")
@@ -235,6 +252,12 @@ async def stream(data: Turn, request: Request):
                 )
                 if data.engine != "auto":
                     engines = (data.engine,)
+                if data.pasted:
+                    sources = [
+                        (str(row.href), row.title, row.body) for row in data.pasted
+                    ]
+                    label = "Pasted by user"
+                    engines = ()
                 failures = []
                 for provider in engines:
                     label = {
@@ -242,6 +265,8 @@ async def stream(data: Turn, request: Request):
                         "brave": "Brave",
                         "instant": "DuckDuckGo Instant Answer",
                     }.get(provider, provider.title())
+                    if serp.enabled(provider):
+                        label += " via SerpApi"
                     if await request.is_disconnected():
                         return
                     yield event(status=f"Searching {label}…")

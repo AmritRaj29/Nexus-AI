@@ -16,6 +16,7 @@ class SearchTests(test_api.WorkspaceFixture):
     def setUp(self):
         super().setUp()
         self.enterContext(patch.object(web.settings, "brave_api_key", None))
+        self.enterContext(patch.object(web.settings, "nexus_serpapi_key", None))
         self.enterContext(patch.object(web, "cooldown", {}))
 
     def test_ddg_instant(self):
@@ -90,3 +91,80 @@ class SearchTests(test_api.WorkspaceFixture):
     def test_challenge_is_not_a_result(self):
         with self.assertRaises(web.SearchUnavailable):
             web.parse_page("brave", "<html><title>CAPTCHA</title></html>")
+
+    def test_direct_full_search_never_uses_topic_summary(self):
+        page = (
+            "<table>"
+            + "".join(
+                f'<tr><td><a href="https://example.org/{i}" class="result-link">Example {i}</a></td></tr><tr><td class="result-snippet">Result snippet {i}</td></tr>'
+                for i in range(2)
+            )
+            + "</table>"
+        )
+        with patch.object(web, "instant_answer") as summary, patch.object(
+            httpx, "get", return_value=rsp(text=page)
+        ):
+            self.assertEqual(len(search("Python", "duckduckgo")), 2)
+            summary.assert_not_called()
+
+    def test_import_replaces_network_and_preserves_attribution(self):
+        async def answer(model, messages):
+            self.assertIn("Verified text from page", messages[-1]["content"])
+            yield "Answer"
+
+        payload = dict(
+            model="text",
+            web=True,
+            engine="brave",
+            question="Explain",
+            pasted=[
+                dict(
+                    href="https://example.org/test",
+                    title="Test",
+                    body="Verified text from page",
+                )
+            ],
+        )
+        with patch("app.workspace.search") as direct, patch(
+            "app.workspace.tokens", answer
+        ):
+            r = self.client.post("/api/stream", json=payload)
+            direct.assert_not_called()
+            self.assertIn("Pasted by user", r.text)
+            self.assertIn("https://example.org/test", r.text)
+            payload["pasted"][0]["href"] = "javascript:void(0)"
+            self.assertEqual(
+                self.client.post("/api/stream", json=payload).status_code, 422
+            )
+
+    def test_configured_engines_use_organic_results_only(self):
+        content = dict(
+            organic_results=[
+                dict(
+                    link="https://example.org/a",
+                    title="Example",
+                    snippet="A real excerpt",
+                )
+            ],
+            ads=[{"title": "ad"}],
+        )
+        with patch.object(
+            web.settings, "nexus_serpapi_key", SecretStr("fixture")
+        ), patch.object(httpx, "get", return_value=rsp(json=content)) as get:
+            for engine in ["duckduckgo", "brave"]:
+                self.assertEqual(
+                    search("Python", engine),
+                    [("https://example.org/a", "Example", "A real excerpt")],
+                )
+                self.assertEqual(get.call_args.kwargs["params"]["engine"], engine)
+                self.assertEqual(
+                    get.call_args.args[0], "https://serpapi.com/search.json"
+                )
+
+    def test_key_not_in_failure(self):
+        with patch.object(
+            web.settings, "nexus_serpapi_key", SecretStr("fixture")
+        ), patch.object(httpx, "get", return_value=rsp(401, json={"error": "fixture"})):
+            with self.assertRaises(web.SearchUnavailable) as failure:
+                search("Python", "duckduckgo")
+            self.assertNotIn("fixture", str(failure.exception))

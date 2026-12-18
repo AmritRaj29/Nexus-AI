@@ -15,7 +15,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="NEXUS AI API", version="0.3.2", lifespan=lifespan)
+app = FastAPI(title="NEXUS AI API", version="0.3.3", lifespan=lifespan)
 origins = [x.strip() for x in settings.cors_origins.split(",") if x.strip()]
 app.add_middleware(
     CORSMiddleware,
@@ -43,9 +43,11 @@ class PluginRun(BaseModel):
 @app.get("/api/health")
 async def health():
     result = {
+        "search_proxy": bool(settings.nexus_serpapi_key),
+        "brave_direct": bool(settings.brave_api_key),
         "status": "ok",
         "app": "NEXUS AI",
-        "version": "0.3.2",
+        "version": "0.3.3",
         "provider": settings.ai_provider,
     }
     if settings.ai_provider.lower() == "ollama":

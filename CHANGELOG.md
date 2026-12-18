@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.3
+- Separate DuckDuckGo full results from Instant Answers and strengthen live diagnostics.
+- Add isolated browser retrieval for Brave and optional SerpApi configuration for both engines.
+- Support reviewed pasted results with explicit attribution when public requests fail.
+
 ## 0.3.2
 - Add provider selection, direct browser links and independent Windows diagnostics.
 - Support DuckDuckGo Instant Answers and HTML result parsing.

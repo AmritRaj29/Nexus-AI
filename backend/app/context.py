@@ -112,7 +112,7 @@ def search(query, backend="duckduckgo"):
                 "format": "json",
             },
             headers={
-                "User-Agent": "NexusAI/0.3.2 (https://github.com/AmritRaj29/Nexus-AI)"
+                "User-Agent": "NexusAI/0.3.3 (https://github.com/AmritRaj29/Nexus-AI)"
             },
             timeout=6,
         )

@@ -6,6 +6,7 @@ import time
 from email.utils import parsedate_to_datetime
 from lxml import html
 from app.config import settings
+from app.providers import serp
 
 
 class SearchUnavailable(Exception):
@@ -118,9 +119,13 @@ def check_response(provider, response):
 
 def lookup(query, provider):
     key = "brave-api" if provider == "brave" and settings.brave_api_key else provider
+    if serp.enabled(provider):
+        key = "serpapi"
     remaining = cooldown.get(key, 0) - time.monotonic()
     if remaining > 0:
         raise SearchUnavailable(f"rate limited. Retry after {int(remaining)+1}s")
+    if key == "serpapi":
+        return serp.query(provider, query)
     if provider == "instant":
         return instant_answer(query)
     if key == "brave":

@@ -1,3 +1,4 @@
+import ResultImport from "./ResultImport";
 import Answer from "./Answer";
 import { useEffect, useState, useRef } from "react";
 import {
@@ -88,6 +89,7 @@ export default function App() {
   const [input, setInput] = useState(""),
     [web, setWeb] = useState(false),
     [engine, setEngine] = useState("auto"),
+    [pasted, setPasted] = useState([]),
     [file, setFile] = useState(null),
     [busy, setBusy] = useState(false),
     [status, setStatus] = useState("");
@@ -191,9 +193,11 @@ export default function App() {
   );
   const blocked =
     isImage && (provider !== "ollama" || !vision || checking || !!progress);
+  const [routes, setRoutes] = useState({});
   async function discover() {
     const h = await getHealth();
     setProvider(h.provider);
+    setRoutes(h);
     setModels([]);
     setModel("");
     const m = await getModels();
@@ -243,6 +247,7 @@ export default function App() {
     show("chat");
     setInput("");
     setWeb(false);
+    setPasted([]);
     setFile(null);
     setCid(id);
     setMessages(items);
@@ -288,6 +293,7 @@ export default function App() {
           agent,
           web,
           engine,
+          pasted: web ? pasted : [],
           name: file?.name || "",
           file: encoded,
         },
@@ -309,6 +315,7 @@ export default function App() {
       ]);
       setFile(null);
       setWeb(false);
+      setPasted([]);
       setQuery("");
       refresh((x) => x + 1);
     } catch (e) {
@@ -424,7 +431,7 @@ export default function App() {
           <div className="profile">
             <div className="avatar">N</div>
             <div>
-              <b>NEXUS AI · 0.3.2</b>
+              <b>NEXUS AI · 0.3.3</b>
               <small>
                 {provider === "ollama" ? "Ollama" : provider} · SQLite history
               </small>
@@ -494,6 +501,7 @@ export default function App() {
                           if (i === 3) return show("memory");
                           setInput(prefill);
                           setWeb(i === 2);
+                          setPasted([]);
                           setAgent(i === 0 ? "code" : "general");
                           if (i === 1) upload.current.click();
                           box.current.focus();
@@ -558,19 +566,31 @@ export default function App() {
                     <select
                       aria-label="Search provider"
                       value={engine}
-                      onChange={(e) => setEngine(e.target.value)}
+                      onChange={(e) => {
+                        setEngine(e.target.value);
+                        setPasted([]);
+                      }}
                       disabled={busy}
                     >
                       <option value="auto">Auto</option>
                       <option value="duckduckgo">DuckDuckGo</option>
+                      <option value="instant">DDG Instant Answer</option>
                       <option value="brave">Brave</option>
                       <option value="wikipedia">Wikipedia</option>
                       <option value="google news">Google News</option>
                     </select>
                     <small>
-                      {engine === "auto"
-                        ? "Up to 400 characters may go to DuckDuckGo, Brave, Wikipedia or Google News."
-                        : "Only this provider receives the web query (up to 400 characters). No fallback."}
+                      {pasted.length
+                        ? "Using only pasted sources."
+                        : engine === "auto"
+                          ? "Up to 400 characters may go to DuckDuckGo, Brave, Wikipedia or Google News."
+                          : "Selected provider only · up to 400 characters."}
+                      {!pasted.length &&
+                        routes.search_proxy &&
+                        (engine === "auto" ||
+                          engine === "duckduckgo" ||
+                          (engine === "brave" && !routes.brave_direct)) &&
+                        " SerpApi enabled · may use credits."}
                     </small>
                   </div>
                 )}
@@ -593,8 +613,19 @@ export default function App() {
                         Open {engine === "brave" ? "Brave" : "DuckDuckGo"} in
                         browser ↗
                       </a>{" "}
-                      · Browser results stay in that tab.
+                      · Copy results to import below.
                     </small>
+                  )}
+                {web &&
+                  (engine === "brave" || engine === "duckduckgo") &&
+                  !busy && (
+                    <ResultImport
+                      rows={pasted}
+                      setRows={(x) => {
+                        setError("");
+                        setPasted(x);
+                      }}
+                    />
                   )}
                 <textarea
                   ref={box}
@@ -639,7 +670,10 @@ export default function App() {
                       className={web ? "chip on" : "chip"}
                       aria-pressed={web}
                       disabled={busy}
-                      onClick={() => setWeb(!web)}
+                      onClick={() => {
+                        setWeb(!web);
+                        setPasted([]);
+                      }}
                     >
                       <Globe2 size={15} />
                       Web

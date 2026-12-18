@@ -24,6 +24,8 @@ jobs:
           path: |
             START-NEXUS.cmd
             CHECK-SEARCH.cmd
+            SETUP-SEARCH.cmd
+            backend/configure_search.py
             backend/check_provider.py
             launch.py
             backend/app/
