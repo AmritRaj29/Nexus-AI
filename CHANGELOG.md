@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.5
+- Show per-layer byte progress and time since the last change during vision downloads.
+- Stop stalled streams after three minutes without progress and offer a manual retry.
+
 ## 0.3.4
 - Load model choices independently of workspace settings and vision checks.
 - Bound Ollama inspection time, provide retry controls and preserve the selected model on refresh.

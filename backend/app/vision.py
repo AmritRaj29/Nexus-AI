@@ -113,8 +113,14 @@ async def install(x_nexus_install: str = Header(default="")):
                                 else ""
                             )
                             yield line(
-                                status=str(data.get("status", "Downloading")) + pct
+                                status=str(data.get("status", "Downloading")) + pct,
+                                completed=data.get("completed") or 0,
+                                total=total,
+                                digest=data.get("digest"),
                             )
+            except httpx.ReadTimeout:
+                yield line(error="Ollama stopped responding. Check your network and retry the download.")
+                return
             except (httpx.HTTPError, HTTPException, ValueError):
                 pass
             yield line(

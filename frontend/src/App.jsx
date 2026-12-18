@@ -152,6 +152,8 @@ export default function App() {
       live = false;
     };
   }, [model, needVision, models, retry]);
+  const [idle, setIdle] = useState(0);
+  const [downloadError, setDownloadError] = useState("");
   async function download() {
     if (
       pull.current ||
@@ -162,22 +164,61 @@ export default function App() {
       return;
     pull.current = new AbortController();
     setProgress("Starting download…");
+    setDownloadError("");
+    setIdle(0);
+    let last = Date.now(),
+      stage = "",
+      stalled = false;
+    const bytes = new Map();
+    const timer = setInterval(() => {
+      const seconds = Math.floor((Date.now() - last) / 1000);
+      setIdle(seconds);
+      if (seconds >= 180) {
+        stalled = true;
+        pull.current?.abort();
+        clearInterval(timer);
+      }
+    }, 1000);
     setError("");
     try {
-      const result = await installVision(pull.current.signal, (e) =>
-        setProgress(e.status),
-      );
+      const result = await installVision(pull.current.signal, (e) => {
+        const key = e.digest || e.status;
+        const changed = e.total
+          ? e.completed > (bytes.get(key) ?? -1)
+          : stage !== e.status;
+        if (changed) {
+          if (e.total) bytes.set(key, e.completed);
+          last = Date.now();
+          setIdle(0);
+          setProgress(
+            e.total
+              ? "Gemma 3 · current layer · " +
+                  (e.completed / 1e6).toFixed(2) +
+                  " / " +
+                  (e.total / 1e6).toFixed(2) +
+                  " MB (" +
+                  Math.floor((100 * e.completed) / e.total) +
+                  "%)"
+              : e.status,
+          );
+        }
+        stage = e.status;
+      });
+      clearInterval(timer);
       setVision(result.installed);
       const m = await getModels();
       setModels(m.models);
       setModel((current) => current || result.installed);
     } catch (e) {
-      setError(
-        pull.current.signal.aborted
-          ? "Download stopped. Retry when ready."
-          : e.message,
+      setDownloadError(
+        stalled
+          ? "No progress for 3 minutes. Check your internet and retry."
+          : pull.current.signal.aborted
+            ? "Download stopped. Retry when ready."
+            : e.message,
       );
     } finally {
+      clearInterval(timer);
       pull.current = null;
       setProgress("");
     }
@@ -186,7 +227,13 @@ export default function App() {
     <div className="vision-control">
       {progress ? (
         <>
-          <span>{progress}</span>
+          <span>
+            {progress}
+            <br />
+            Last change {idle}s ago
+            {idle >= 30 &&
+              " · Waiting for Ollama. Check your internet connection."}
+          </span>
           <button type="button" onClick={() => pull.current?.abort()}>
             Cancel
           </button>
@@ -204,9 +251,10 @@ export default function App() {
         <span>Vision ready · {vision}</span>
       ) : (
         <>
+          {downloadError && <span role="alert">{downloadError}</span>}
           <span>Gemma 3 4B · ~3.4 GB</span>
           <button type="button" onClick={download}>
-            Install vision
+            {downloadError ? "Retry download" : "Install vision"}
           </button>
         </>
       )}
@@ -476,7 +524,7 @@ export default function App() {
           <div className="profile">
             <div className="avatar">N</div>
             <div>
-              <b>NEXUS AI · 0.3.4</b>
+              <b>NEXUS AI · 0.3.5</b>
               <small>
                 {provider === "ollama" ? "Ollama" : provider} · SQLite history
               </small>
