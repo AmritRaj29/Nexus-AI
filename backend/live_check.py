@@ -49,7 +49,7 @@ def check_vision(client):
         items = list(events(r))
     answer = "".join(x.get("delta", "") for x in items)
     print(items[-1], answer[:80])
-    assert DEFAULT in items[-1]["question"] and "red" in answer.lower()
+    assert DEFAULT in items[-1]["question"] and "red" in answer.lower().strip(" .!\n*").split()
 
 
 if __name__ == "__main__":

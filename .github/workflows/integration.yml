@@ -24,7 +24,7 @@ jobs:
         if: matrix.feature == 'vision'
         run: |
           docker run -d --name ollama -p 127.0.0.1:11434:11434 ollama/ollama
-          curl --retry 10 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:11434/api/version
+          curl --retry 18 --retry-all-errors --retry-delay 2 -fsS http://127.0.0.1:11434/api/version
       - run: python live_check.py ${{ matrix.feature }}
         working-directory: backend
       - if: failure() && matrix.feature == 'vision'
