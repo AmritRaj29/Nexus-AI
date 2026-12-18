@@ -6,13 +6,15 @@ export async function request(path, options = {}) {
     ...options,
     headers: { "Content-Type": "application/json", ...(options.headers || {}) },
   });
-  const data = await response.json().catch(() => ({}));
+  const data = await response.json();
   if (!response.ok)
     throw new Error(data.detail || `Request failed (${response.status})`);
   return data;
 }
-export const getHealth = () => request("/api/health");
-export const getModels = () => request("/api/models");
+export const getHealth = () =>
+  request("/api/health", { signal: AbortSignal.timeout(5000) });
+export const getModels = () =>
+  request("/api/models", { signal: AbortSignal.timeout(13000) });
 export const getConversations = () => request("/api/conversations");
 export const getConversation = (id) => request(`/api/conversations/${id}`);
 export const getPlugins = () => request("/api/plugins");

@@ -116,18 +116,32 @@ export default function App() {
   const [checking, setChecking] = useState(false);
   const pull = useRef(null);
   const isImage = /\.(png|jpe?g|webp)$/i.test(file?.name || "");
+  const [modelError, setModelError] = useState("");
+  const [visionError, setVisionError] = useState("");
+  const [retry, recheck] = useState(0);
+  const [loadingModels, setLoadingModels] = useState(true);
+  const generation = useRef(0);
   const needVision = (isImage || page === "models") && provider === "ollama";
   useEffect(() => {
-    if (!needVision || pull.current) return;
+    if (!needVision || !model || pull.current) {
+      setChecking(false);
+      return;
+    }
+    setVisionError("");
+    setVision(undefined);
     let live = true;
     setChecking(true);
-    request("/api/vision?model=" + encodeURIComponent(model))
+    request("/api/vision?model=" + encodeURIComponent(model), {
+      signal: AbortSignal.timeout(15000),
+    })
       .then((r) => {
         if (live) setVision(r.model);
       })
       .catch((e) => {
         if (live) {
-          setError(e.message);
+          setVisionError(
+            e.name === "TimeoutError" ? "Vision check timed out." : e.message,
+          );
           setVision(undefined);
         }
       })
@@ -137,7 +151,7 @@ export default function App() {
     return () => {
       live = false;
     };
-  }, [model, needVision, models]);
+  }, [model, needVision, models, retry]);
   async function download() {
     if (
       pull.current ||
@@ -179,6 +193,13 @@ export default function App() {
         </>
       ) : checking ? (
         "Checking installed models…"
+      ) : visionError ? (
+        <>
+          <span role="alert">{visionError}</span>
+          <button type="button" onClick={() => recheck((n) => n + 1)}>
+            Retry vision check
+          </button>
+        </>
       ) : vision ? (
         <span>Vision ready · {vision}</span>
       ) : (
@@ -195,24 +216,48 @@ export default function App() {
     isImage && (provider !== "ollama" || !vision || checking || !!progress);
   const [routes, setRoutes] = useState({});
   async function discover() {
-    const h = await getHealth();
-    setProvider(h.provider);
-    setRoutes(h);
-    setModels([]);
-    setModel("");
-    const m = await getModels();
-    setModels(m.models);
-    setModel(
-      m.models.find((x) => x.id === m.default)?.id || m.models[0]?.id || "",
-    );
+    const id = ++generation.current;
+    setModelError("");
+    setLoadingModels(true);
+    getHealth()
+      .then((h) => {
+        if (id === generation.current) setRoutes(h);
+      })
+      .catch(() => {
+        if (id === generation.current) setRoutes({});
+      });
+    try {
+      const m = await getModels();
+      if (id !== generation.current) return;
+      setProvider(m.provider.toLowerCase());
+      setModels(m.models);
+      setModel(
+        (current) =>
+          m.models.find((x) => x.id === current)?.id ||
+          m.models.find((x) => x.id === m.default)?.id ||
+          m.models[0]?.id ||
+          "",
+      );
+      if (!m.models.length)
+        setModelError("No models found. Run ollama list, then refresh models.");
+    } catch (e) {
+      if (id === generation.current)
+        setModelError(
+          e.name === "TimeoutError"
+            ? "Model list timed out. Check Ollama and refresh models."
+            : e.message,
+        );
+    } finally {
+      if (id === generation.current) setLoadingModels(false);
+    }
   }
   useEffect(() => {
+    discover();
     guard(async () => {
       const prefs = await request("/api/workspace");
       setMemory(prefs.memory);
       setAgents(prefs.agents);
       setPlugins((await getPlugins()).plugins);
-      await discover();
     })();
   }, []);
   useEffect(() => {
@@ -431,7 +476,7 @@ export default function App() {
           <div className="profile">
             <div className="avatar">N</div>
             <div>
-              <b>NEXUS AI · 0.3.3</b>
+              <b>NEXUS AI · 0.3.4</b>
               <small>
                 {provider === "ollama" ? "Ollama" : provider} · SQLite history
               </small>
@@ -839,7 +884,9 @@ export default function App() {
             )}
             {page === "models" && (
               <div className="tool-card">
-                <p>Provider · {provider}</p>
+                {provider && <p>Provider · {provider}</p>}
+                {loadingModels && <p role="status">Loading models…</p>}
+                {modelError && <p role="alert">{modelError}</p>}
                 {models.map((m) => (
                   <button
                     key={m.id}
@@ -852,7 +899,11 @@ export default function App() {
                     {m.id} {model === m.id && <Check size={16} />}
                   </button>
                 ))}
-                <button className="primary-btn" onClick={guard(discover)}>
+                <button
+                  className="primary-btn"
+                  disabled={loadingModels || !!progress}
+                  onClick={guard(discover)}
+                >
                   <RefreshCw size={14} /> Refresh models
                 </button>
                 {provider === "ollama" && (
@@ -866,7 +917,7 @@ export default function App() {
                       Images automatically use an installed local vision model.
                       Your text model stays selected.
                     </p>
-                    {visionControls}
+                    {model && visionControls}
                   </>
                 )}
               </div>

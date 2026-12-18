@@ -24,7 +24,17 @@ def local_url():
     return base
 
 
+CHECK_SECONDS = 12
+
+
 async def choose(preferred):
+    try:
+        return await asyncio.wait_for(_inspect(preferred), timeout=CHECK_SECONDS)
+    except asyncio.TimeoutError:
+        raise HTTPException(504, "Vision check timed out. Check Ollama and retry.")
+
+
+async def _inspect(preferred):
     base = local_url()
     try:
         async with httpx.AsyncClient(timeout=10, trust_env=False) as client:

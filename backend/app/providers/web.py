@@ -137,7 +137,7 @@ def lookup(query, provider):
 
 def web_results(query, provider):
     headers = {
-        "User-Agent": "NexusAI/0.3.3 (+https://github.com/AmritRaj29/Nexus-AI)",
+        "User-Agent": "NexusAI/0.3.4 (+https://github.com/AmritRaj29/Nexus-AI)",
         "Accept-Language": "en-US,en;q=0.9",
     }
     params = {"q": query}

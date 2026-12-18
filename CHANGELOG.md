@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4
+- Load model choices independently of workspace settings and vision checks.
+- Bound Ollama inspection time, provide retry controls and preserve the selected model on refresh.
+
 ## 0.3.3
 - Separate DuckDuckGo full results from Instant Answers and strengthen live diagnostics.
 - Add isolated browser retrieval for Brave and optional SerpApi configuration for both engines.

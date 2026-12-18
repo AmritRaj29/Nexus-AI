@@ -77,6 +77,19 @@ class NewFeatures(test_api.WorkspaceFixture):
             obj.save(buf)
             self.assertIn("Example", extract(name, base64.b64encode(buf.getvalue()))[0])
 
+    def test_slow_vision_check_can_retry(self):
+        import asyncio
+
+        async def slow(model):
+            await asyncio.sleep(5)
+
+        with patch("app.vision.CHECK_SECONDS", 0.01), patch("app.vision._inspect", slow):
+            response = self.client.get("/api/vision")
+            self.assertEqual(response.status_code, 504)
+            self.assertIn("timed out", response.json()["detail"])
+        with patch("app.vision._inspect", return_value="gemma3:4b"):
+            self.assertEqual(self.client.get("/api/vision").json()["model"], "gemma3:4b")
+
     def test_vision_gate(self):
         from PIL import Image
         from unittest.mock import AsyncMock, Mock
