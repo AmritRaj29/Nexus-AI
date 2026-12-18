@@ -1,3 +1,5 @@
+from typing import Literal
+from app.providers.web import SearchUnavailable
 import re
 from app.vision import choose
 import asyncio
@@ -94,6 +96,7 @@ class Turn(BaseModel):
     model: str = Field(min_length=1, max_length=150)
     agent: str = "general"
     web: bool = False
+    engine: Literal["auto", "duckduckgo", "brave", "google news", "wikipedia"] = "auto"
     name: str = Field(default="", max_length=255)
     file: str = Field(default="", max_length=7000000)
 
@@ -228,21 +231,41 @@ async def stream(data: Turn, request: Request):
                     if news
                     else ("duckduckgo", "brave", "wikipedia", "google news")
                 )
+                if data.engine != "auto":
+                    engines = (data.engine,)
+                failures = []
                 for provider in engines:
+                    label = {"duckduckgo": "DuckDuckGo", "brave": "Brave"}.get(
+                        provider, provider.title()
+                    )
                     if await request.is_disconnected():
                         return
-                    yield event(status=f"Searching {provider.title()}…")
+                    yield event(status=f"Searching {label}…")
                     try:
                         sources = await asyncio.wait_for(
-                            asyncio.to_thread(search, question[:400], provider), 7
+                            asyncio.to_thread(search, question[:400], provider),
+                            11 if provider == "duckduckgo" else 7,
                         )
+                    except (asyncio.TimeoutError, httpx.TimeoutException):
+                        reason = "timed out"
+                    except httpx.HTTPStatusError as exc:
+                        reason = f"HTTP {exc.response.status_code}"
+                    except SearchUnavailable as exc:
+                        reason = str(exc)
+                    except httpx.RequestError:
+                        reason = "connection failed"
                     except Exception:
-                        continue
-                    if sources:
-                        break
+                        reason = "unreadable response"
+                    else:
+                        if sources:
+                            break
+                        reason = "no usable results"
+                    failures.append(f"{label}: {reason}")
                 if not sources:
                     yield event(
-                        error="No search results from available providers. Check your connection. Retry or turn Web off to ask the model directly."
+                        error="No search results. "
+                        + " · ".join(failures)
+                        + ". Try Auto or retry later."
                     )
                     return
                 snippets = "\n".join(
@@ -252,9 +275,7 @@ async def stream(data: Turn, request: Request):
                 user["content"] = (
                     "Search snippets:\n" + snippets + "\n\n" + user["content"]
                 )
-                yield event(
-                    status=f"Using {len(sources)} results from {provider.title()}."
-                )
+                yield event(status=f"Using {len(sources)} results from {label}.")
             async for piece in tokens(data.model, messages):
                 if await request.is_disconnected():
                     return
@@ -264,7 +285,7 @@ async def stream(data: Turn, request: Request):
             if not answer.strip():
                 raise RuntimeError()
             if data.web:
-                links = f"\n\n**Search sources ({provider.title()})**\n\n" + "\n".join(
+                links = f"\n\n**Search sources ({label})**\n\n" + "\n".join(
                     f"{i}. [{clean_title(title)}](<{url}>)"
                     for i, (url, title, _) in enumerate(sources, 1)
                 )

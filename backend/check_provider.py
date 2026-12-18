@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 def check(provider):
     try:
-        results = search("Python programming language", provider)
+        results = search("Python (programming language)", provider)
     except httpx.HTTPStatusError as e:
         raise SystemExit(f"{provider}: HTTP {e.response.status_code}")
     except (SearchUnavailable, httpx.RequestError) as e:

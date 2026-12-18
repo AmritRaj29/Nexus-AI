@@ -1221,3 +1221,19 @@ button {
 .composer small {
   display: block;
 }
+.web-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.web-choice select {
+  background: #27203d;
+  border-radius: 8px;
+  padding: 7px;
+  color: #d5c7ff;
+  font-size: 13px;
+}
+.web-choice small {
+  margin: 0;
+}

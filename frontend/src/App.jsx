@@ -87,6 +87,7 @@ export default function App() {
     [saved, setSaved] = useState(false);
   const [input, setInput] = useState(""),
     [web, setWeb] = useState(false),
+    [engine, setEngine] = useState("auto"),
     [file, setFile] = useState(null),
     [busy, setBusy] = useState(false),
     [status, setStatus] = useState("");
@@ -286,6 +287,7 @@ export default function App() {
           cid,
           agent,
           web,
+          engine,
           name: file?.name || "",
           file: encoded,
         },
@@ -422,7 +424,7 @@ export default function App() {
           <div className="profile">
             <div className="avatar">N</div>
             <div>
-              <b>NEXUS AI · 0.3.1</b>
+              <b>NEXUS AI · 0.3.2</b>
               <small>
                 {provider === "ollama" ? "Ollama" : provider} · SQLite history
               </small>
@@ -552,10 +554,25 @@ export default function App() {
                     <small>Switch to local Ollama to analyze images.</small>
                   ))}
                 {web && (
-                  <small>
-                    Web sends up to 400 characters of this question to
-                    DuckDuckGo, Brave, Wikipedia or Google News, with fallback as needed.
-                  </small>
+                  <div className="web-choice">
+                    <select
+                      aria-label="Search provider"
+                      value={engine}
+                      onChange={(e) => setEngine(e.target.value)}
+                      disabled={busy}
+                    >
+                      <option value="auto">Auto</option>
+                      <option value="duckduckgo">DuckDuckGo</option>
+                      <option value="brave">Brave</option>
+                      <option value="wikipedia">Wikipedia</option>
+                      <option value="google news">Google News</option>
+                    </select>
+                    <small>
+                      {engine === "auto"
+                        ? "Up to 400 characters may go to DuckDuckGo, Brave, Wikipedia or Google News."
+                        : "Only this provider receives the web query (up to 400 characters). No fallback."}
+                    </small>
+                  </div>
                 )}
                 <textarea
                   ref={box}

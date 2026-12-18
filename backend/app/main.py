@@ -15,7 +15,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="NEXUS AI API", version="0.3.1", lifespan=lifespan)
+app = FastAPI(title="NEXUS AI API", version="0.3.2", lifespan=lifespan)
 origins = [x.strip() for x in settings.cors_origins.split(",") if x.strip()]
 app.add_middleware(
     CORSMiddleware,
@@ -45,7 +45,7 @@ async def health():
     result = {
         "status": "ok",
         "app": "NEXUS AI",
-        "version": "0.3.1",
+        "version": "0.3.2",
         "provider": settings.ai_provider,
     }
     if settings.ai_provider.lower() == "ollama":

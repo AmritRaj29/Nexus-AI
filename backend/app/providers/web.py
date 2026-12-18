@@ -2,6 +2,8 @@
 
 from urllib.parse import urlsplit, parse_qs, urljoin
 import httpx
+import time
+from email.utils import parsedate_to_datetime
 from lxml import html
 from app.config import settings
 
@@ -60,7 +62,70 @@ def parse_page(provider, content):
     return rows
 
 
+def instant_answer(query):
+    response = httpx.get(
+        "https://api.duckduckgo.com/",
+        params={"q": query, "format": "json", "no_html": 1, "skip_disambig": 1},
+        timeout=4,
+    )
+    response.raise_for_status()
+    data = response.json()
+    if data.get("AbstractText") and data.get("AbstractURL"):
+        return [
+            dict(
+                href=data["AbstractURL"],
+                title="DuckDuckGo Instant Answer • "
+                + str(data.get("Heading") or query),
+                body=data["AbstractText"],
+            )
+        ]
+    return [
+        dict(
+            href=row.get("FirstURL"),
+            title="DuckDuckGo Instant Answer",
+            body=row.get("Text"),
+        )
+        for row in data.get("Results", [])
+        if row.get("FirstURL") and row.get("Text")
+    ]
+
+
+cooldown = {}
+
+
+def check_response(provider, response):
+    if response.status_code == 429:
+        header = response.headers.get("retry-after", "120")
+        try:
+            seconds = int(header)
+        except ValueError:
+            try:
+                seconds = int(parsedate_to_datetime(header).timestamp() - time.time())
+            except (ValueError, TypeError, OverflowError):
+                seconds = 120
+        cooldown[provider] = time.monotonic() + max(1, seconds)
+        raise SearchUnavailable(
+            f"rate limited (HTTP 429). Retry after {max(1,seconds)}s"
+        )
+    response.raise_for_status()
+
+
 def lookup(query, provider):
+    key = "brave-api" if provider == "brave" and settings.brave_api_key else provider
+    remaining = cooldown.get(key, 0) - time.monotonic()
+    if remaining > 0:
+        raise SearchUnavailable(f"rate limited. Retry after {int(remaining)+1}s")
+    if provider == "duckduckgo":
+        try:
+            direct = instant_answer(query)
+            if direct:
+                return direct
+        except (ValueError, httpx.HTTPError, AttributeError):
+            pass
+    return web_results(query, provider)
+
+
+def web_results(query, provider):
     headers = {
         "User-Agent": "NexusAI/0.3.2 (+https://github.com/AmritRaj29/Nexus-AI)",
         "Accept-Language": "en-US,en;q=0.9",
@@ -76,7 +141,7 @@ def lookup(query, provider):
             },
             timeout=6,
         )
-        response.raise_for_status()
+        check_response("brave-api", response)
         rows = response.json().get("web", {}).get("results", [])
         return [
             dict(
@@ -91,7 +156,7 @@ def lookup(query, provider):
         "brave": "https://search.brave.com/search",
     }[provider]
     response = httpx.get(url, params=params, headers=headers, timeout=6)
-    response.raise_for_status()
+    check_response(provider, response)
     if response.status_code != 200:
         raise SearchUnavailable(f"HTTP {response.status_code}")
     return parse_page(provider, response.text)
