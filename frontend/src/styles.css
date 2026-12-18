@@ -1195,3 +1195,29 @@ button {
     height: 48px;
   }
 }
+.vision-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  width: 100%;
+  margin: 8px 0;
+  border: 1px solid #463669;
+  background: #211b34;
+  color: #d8ccff;
+  padding: 8px 10px;
+  font-size: 13px;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+.vision-control button {
+  color: #190f2c;
+  background: #bba2ff;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-weight: 600;
+}
+.composer small {
+  display: block;
+}

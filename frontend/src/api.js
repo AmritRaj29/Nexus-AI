@@ -33,6 +33,17 @@ export async function stream(payload, signal, onEvent) {
     body: JSON.stringify(payload),
     signal,
   });
+  return readStream(response, onEvent);
+}
+export async function installVision(signal, onEvent) {
+  const response = await fetch(API + "/api/vision/install", {
+    method: "POST",
+    headers: { "X-Nexus-Install": "gemma3:4b" },
+    signal,
+  });
+  return readStream(response, onEvent);
+}
+async function readStream(response, onEvent) {
   if (!response.ok) {
     const err = await response.json();
     throw Error(
@@ -52,7 +63,7 @@ export async function stream(payload, signal, onEvent) {
     for (const line of lines) {
       const item = JSON.parse(line);
       if (item.error) throw Error(item.error);
-      if (item.cid) return item;
+      if (item.cid || item.installed) return item;
       onEvent(item);
     }
   }

@@ -74,7 +74,28 @@ def extract(name, encoded):
 
 def search(query, backend="duckduckgo"):
     """Return safe, deduplicated snippets, never arbitrary result-page content."""
-    if backend == "wikipedia":
+    if backend == "google news":
+        import httpx
+        from defusedxml.ElementTree import fromstring
+
+        response = httpx.get(
+            "https://news.google.com/rss/search",
+            params={"q": query, "hl": "en-IN", "gl": "IN", "ceid": "IN:en"},
+            timeout=6,
+        )
+        response.raise_for_status()
+        results = [
+            dict(
+                href=item.findtext("link"),
+                title=item.findtext("title"),
+                body="Headline only. Published "
+                + (item.findtext("pubDate") or "")
+                + " by "
+                + (item.findtext("source") or ""),
+            )
+            for item in fromstring(response.content).findall("./channel/item")[:8]
+        ]
+    elif backend == "wikipedia":
         import httpx
 
         response = httpx.get(

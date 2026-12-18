@@ -1,3 +1,4 @@
+import re
 from app.vision import choose
 import asyncio
 import json
@@ -132,6 +133,10 @@ async def tokens(model, messages):
     raise RuntimeError("Incomplete stream")
 
 
+def clean_title(title):
+    return re.sub(r"[^\w .,–:-]", "", title).strip() or "Source"
+
+
 def event(**fields):
     return json.dumps(fields) + "\n"
 
@@ -211,7 +216,19 @@ async def stream(data: Turn, request: Request):
                 yield event(status=note)
             if data.web:
                 sources = []
-                for provider in ("duckduckgo", "brave", "wikipedia"):
+                news = bool(
+                    re.search(
+                        r"\b(news|latest|today|recent|current|aaj|khabar|breaking|updates)\b",
+                        question,
+                        re.I,
+                    )
+                )
+                engines = (
+                    ("google news", "duckduckgo", "brave")
+                    if news
+                    else ("duckduckgo", "brave", "wikipedia", "google news")
+                )
+                for provider in engines:
                     if await request.is_disconnected():
                         return
                     yield event(status=f"Searching {provider.title()}…")
@@ -225,7 +242,7 @@ async def stream(data: Turn, request: Request):
                         break
                 if not sources:
                     yield event(
-                        error="No search results from DuckDuckGo, Brave or Wikipedia. Check your connection. Retry or turn Web off to ask the model directly."
+                        error="No search results from available providers. Check your connection. Retry or turn Web off to ask the model directly."
                     )
                     return
                 snippets = "\n".join(
@@ -248,7 +265,8 @@ async def stream(data: Turn, request: Request):
                 raise RuntimeError()
             if data.web:
                 links = f"\n\n**Search sources ({provider.title()})**\n\n" + "\n".join(
-                    f"{i}. <{url}>" for i, (url, _, _) in enumerate(sources, 1)
+                    f"{i}. [{clean_title(title)}](<{url}>)"
+                    for i, (url, title, _) in enumerate(sources, 1)
                 )
                 answer += links
                 yield event(delta=links)

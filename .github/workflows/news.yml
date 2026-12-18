@@ -1,0 +1,19 @@
+name: Live news citations
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [backend/news_check.py]
+permissions:
+  contents: read
+jobs:
+  headlines:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r backend/requirements.txt
+      - run: python backend/news_check.py

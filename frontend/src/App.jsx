@@ -33,6 +33,7 @@ import {
   runPlugin,
   togglePlugin,
   stream,
+  installVision,
 } from "./api";
 const modes = {
   chat: "AI Chat",
@@ -107,6 +108,88 @@ export default function App() {
       }
     };
   }
+  const [vision, setVision] = useState(undefined);
+  const [progress, setProgress] = useState("");
+  const [checking, setChecking] = useState(false);
+  const pull = useRef(null);
+  const isImage = /\.(png|jpe?g|webp)$/i.test(file?.name || "");
+  const needVision = (isImage || page === "models") && provider === "ollama";
+  useEffect(() => {
+    if (!needVision || pull.current) return;
+    let live = true;
+    setChecking(true);
+    request("/api/vision?model=" + encodeURIComponent(model))
+      .then((r) => {
+        if (live) setVision(r.model);
+      })
+      .catch((e) => {
+        if (live) {
+          setError(e.message);
+          setVision(undefined);
+        }
+      })
+      .finally(() => {
+        if (live) setChecking(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [model, needVision, models]);
+  async function download() {
+    if (
+      pull.current ||
+      !confirm(
+        "Download Gemma 3 4B with Ollama? About 3.4 GB. Keep NEXUS open.",
+      )
+    )
+      return;
+    pull.current = new AbortController();
+    setProgress("Starting download…");
+    setError("");
+    try {
+      const result = await installVision(pull.current.signal, (e) =>
+        setProgress(e.status),
+      );
+      setVision(result.installed);
+      const m = await getModels();
+      setModels(m.models);
+      setModel((current) => current || result.installed);
+    } catch (e) {
+      setError(
+        pull.current.signal.aborted
+          ? "Download stopped. Retry when ready."
+          : e.message,
+      );
+    } finally {
+      pull.current = null;
+      setProgress("");
+    }
+  }
+  const visionControls = (
+    <div className="vision-control">
+      {progress ? (
+        <>
+          <span>{progress}</span>
+          <button type="button" onClick={() => pull.current?.abort()}>
+            Cancel
+          </button>
+        </>
+      ) : checking ? (
+        "Checking installed models…"
+      ) : vision ? (
+        <span>Vision ready · {vision}</span>
+      ) : (
+        <>
+          <span>Gemma 3 4B · ~3.4 GB</span>
+          <button type="button" onClick={download}>
+            Install vision
+          </button>
+        </>
+      )}
+    </div>
+  );
+  const blocked =
+    isImage && (provider !== "ollama" || !vision || checking || !!progress);
   async function discover() {
     const h = await getHealth();
     setProvider(h.provider);
@@ -175,7 +258,7 @@ export default function App() {
   }
   async function send() {
     const question = input.trim();
-    if (!question || busy || !model) return;
+    if (!question || busy || !model || blocked) return;
     const previous = messages,
       next = [...previous, { role: "user", content: question }];
     setBusy(true);
@@ -339,7 +422,7 @@ export default function App() {
           <div className="profile">
             <div className="avatar">N</div>
             <div>
-              <b>NEXUS AI · 0.3.0</b>
+              <b>NEXUS AI · 0.3.1</b>
               <small>
                 {provider === "ollama" ? "Ollama" : provider} · SQLite history
               </small>
@@ -461,10 +544,17 @@ export default function App() {
                     {file.name} <X size={15} />
                   </button>
                 )}
+                {isImage &&
+                  !busy &&
+                  (provider === "ollama" ? (
+                    visionControls
+                  ) : (
+                    <small>Switch to local Ollama to analyze images.</small>
+                  ))}
                 {web && (
                   <small>
                     Web sends up to 400 characters of this question to
-                    DuckDuckGo.
+                    DuckDuckGo, Brave, Wikipedia or Google News, with fallback as needed.
                   </small>
                 )}
                 <textarea
@@ -555,7 +645,7 @@ export default function App() {
                   ) : (
                     <button
                       className="send-btn"
-                      disabled={!input.trim() || !model}
+                      disabled={!input.trim() || !model || blocked}
                       title="Send"
                     >
                       <ArrowUp size={19} />
@@ -699,8 +789,11 @@ export default function App() {
                       installing. For coding on a larger model
                     </p>
                     <code>ollama pull qwen2.5-coder:7b</code>
-                    <p>For image questions</p>
-                    <code>ollama pull gemma3:4b</code>
+                    <p>
+                      Images automatically use an installed local vision model.
+                      Your text model stays selected.
+                    </p>
+                    {visionControls}
                   </>
                 )}
               </div>
