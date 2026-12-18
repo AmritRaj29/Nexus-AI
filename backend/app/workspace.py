@@ -96,7 +96,9 @@ class Turn(BaseModel):
     model: str = Field(min_length=1, max_length=150)
     agent: str = "general"
     web: bool = False
-    engine: Literal["auto", "duckduckgo", "brave", "google news", "wikipedia"] = "auto"
+    engine: Literal[
+        "auto", "instant", "duckduckgo", "brave", "google news", "wikipedia"
+    ] = "auto"
     name: str = Field(default="", max_length=255)
     file: str = Field(default="", max_length=7000000)
 
@@ -235,16 +237,18 @@ async def stream(data: Turn, request: Request):
                     engines = (data.engine,)
                 failures = []
                 for provider in engines:
-                    label = {"duckduckgo": "DuckDuckGo", "brave": "Brave"}.get(
-                        provider, provider.title()
-                    )
+                    label = {
+                        "duckduckgo": "DuckDuckGo",
+                        "brave": "Brave",
+                        "instant": "DuckDuckGo Instant Answer",
+                    }.get(provider, provider.title())
                     if await request.is_disconnected():
                         return
                     yield event(status=f"Searching {label}…")
                     try:
                         sources = await asyncio.wait_for(
                             asyncio.to_thread(search, question[:400], provider),
-                            11 if provider == "duckduckgo" else 7,
+                            28 if provider in ("brave", "duckduckgo") else 7,
                         )
                     except (asyncio.TimeoutError, httpx.TimeoutException):
                         reason = "timed out"

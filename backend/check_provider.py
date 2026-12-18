@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 
 def check(provider):
     try:
-        results = search("Python (programming language)", provider)
+        results = search("Python programming tutorials for beginners", provider)
     except httpx.HTTPStatusError as e:
         raise SystemExit(f"{provider}: HTTP {e.response.status_code}")
     except (SearchUnavailable, httpx.RequestError) as e:
@@ -22,6 +22,10 @@ def check(provider):
             for url, title, body in results
         ],
     )
+    if len({url for url, title, body in results if title.strip() and body.strip()}) < 2:
+        raise SystemExit(
+            f"{provider}: need two full results with titles, snippets and unique URLs"
+        )
     assert any(
         "python" in (title + body).lower() for url, title, body in results
     ), "No relevant result"
@@ -29,7 +33,7 @@ def check(provider):
 
 if __name__ == "__main__":
     if sys.argv[1] == "both":
-        print("Brave mode:", "API" if settings.brave_api_key else "public page")
+        print("Brave mode:", "API" if settings.brave_api_key else "browser")
         failed = False
         for name in ["duckduckgo", "brave"]:
             try:

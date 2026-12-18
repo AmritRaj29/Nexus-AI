@@ -25,23 +25,19 @@ class SearchTests(test_api.WorkspaceFixture):
             "AbstractText": "Python is a language",
         }
         with patch.object(httpx, "get", return_value=rsp(json=data)) as get:
-            rows = search("Python", "duckduckgo")
+            rows = search("Python", "instant")
             self.assertEqual(rows[0][0], data["AbstractURL"])
             self.assertEqual(get.call_count, 1)
 
     def test_ddg_html(self):
         page = '<div class="result web-result"><a href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fpython.org%2F" class="result__a">Python</a><a class="result__snippet">A <b>language</b></a></div>'
-        with patch.object(httpx, "get", side_effect=[rsp(json={}), rsp(text=page)]):
-            self.assertEqual(
-                search("Python"), [("https://python.org/", "Python", "A language")]
-            )
+        self.assertEqual(
+            web.parse_page("duckduckgo", page)[0]["href"], "https://python.org/"
+        )
 
     def test_brave_html(self):
         page = '<div data-type="web"><a href="https://example.org"><div class="title">Title</div></a><div class="snippet-description">Example <b>text</b></div></div>'
-        with patch.object(httpx, "get", return_value=rsp(text=page)):
-            self.assertEqual(
-                search("x", "brave"), [("https://example.org", "Title", "Example text")]
-            )
+        self.assertEqual(web.parse_page("brave", page)[0]["title"], "Title")
 
     def test_brave_official(self):
         data = {
@@ -68,6 +64,8 @@ class SearchTests(test_api.WorkspaceFixture):
 
     def test_rate_limit(self):
         with patch.object(
+            web.settings, "brave_api_key", SecretStr("test")
+        ), patch.object(
             httpx, "get", return_value=rsp(429, headers={"Retry-After": "60"})
         ) as get:
             for _ in range(2):

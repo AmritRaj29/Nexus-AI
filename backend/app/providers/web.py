@@ -115,13 +115,12 @@ def lookup(query, provider):
     remaining = cooldown.get(key, 0) - time.monotonic()
     if remaining > 0:
         raise SearchUnavailable(f"rate limited. Retry after {int(remaining)+1}s")
-    if provider == "duckduckgo":
-        try:
-            direct = instant_answer(query)
-            if direct:
-                return direct
-        except (ValueError, httpx.HTTPError, AttributeError):
-            pass
+    if provider == "instant":
+        return instant_answer(query)
+    if key in ("brave", "duckduckgo"):
+        from app.providers.rendered import rendered_search
+
+        return rendered_search(provider, query)
     return web_results(query, provider)
 
 
