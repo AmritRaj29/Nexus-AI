@@ -76,3 +76,33 @@ class NewFeatures(test_api.WorkspaceFixture):
             buf = BytesIO()
             obj.save(buf)
             self.assertIn("Example", extract(name, base64.b64encode(buf.getvalue()))[0])
+
+    def test_vision_gate(self):
+        from PIL import Image
+        from unittest.mock import AsyncMock, Mock
+
+        buf = BytesIO()
+        Image.new("RGB", (8, 8)).save(buf, format="PNG")
+        payload = dict(
+            model="text",
+            question="Describe",
+            name="pic.png",
+            file=base64.b64encode(buf.getvalue()).decode(),
+        )
+        with patch(
+            "app.workspace.httpx.AsyncClient.post",
+            new=AsyncMock(
+                return_value=Mock(json=lambda: {"capabilities": ["completion"]})
+            ),
+        ):
+            self.assertEqual(
+                self.client.post("/api/stream", json=payload).status_code, 400
+            )
+
+    def test_web_failure_does_not_invent_results(self):
+        with patch("app.workspace.search", return_value=[]):
+            result = self.client.post(
+                "/api/stream", json=dict(question="query", model="local", web=True)
+            )
+        self.assertIn("No search results", result.text)
+        self.assertEqual(self.client.get("/api/history").json(), [])

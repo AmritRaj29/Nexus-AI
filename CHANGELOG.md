@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+- Stream Ollama and OpenAI-compatible replies with cancellation.
+- Add memory, custom prompt profiles, history search, rename and delete.
+- Support bounded document excerpts, local vision models and opt-in web snippets.
+- Back up existing SQLite history before the first upgrade.
+
 ## 0.2.2
 - Render Markdown and highlighted code with clipboard support.
 - Improve response-language instructions and chat scrolling.
