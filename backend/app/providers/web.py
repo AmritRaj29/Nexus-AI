@@ -24,17 +24,27 @@ def parse_page(provider, content):
     ):
         raise SearchUnavailable("verification required")
     if provider == "duckduckgo":
-        blocks = root.xpath(
-            '//div[contains(concat(" ",normalize-space(@class)," ")," result ")]'
-        )
-        anchor = './/a[contains(@class,"result__a")]'
-        snippet = './/*[contains(@class,"result__snippet")]'
-    else:
-        blocks = root.xpath('//*[@data-type="web" or @data-type="infobox-web"]')
-        anchor = (
-            './/a[@href][.//*[contains(@class,"title")] or contains(@class,"heading")]'
-        )
-        snippet = './/*[contains(@class,"snippet-description") or contains(@class,"content") or contains(@class,"desc")]'
+        rows = []
+        for link in root.xpath('//a[contains(@class,"result-link")]'):
+            snippet = link.xpath(
+                'ancestor::tr[1]/following-sibling::tr[1]//td[contains(@class,"result-snippet")]'
+            )
+            if not snippet:
+                continue
+            url = link.get("href", "")
+            try:
+                target = urlsplit(urljoin("https://lite.duckduckgo.com", url))
+            except ValueError:
+                continue
+            if target.hostname in ("duckduckgo.com", "lite.duckduckgo.com"):
+                url = parse_qs(target.query).get("uddg", [""])[0]
+            rows.append(dict(href=url, title=plain(link), body=plain(snippet[0])))
+        if not rows:
+            raise SearchUnavailable("No readable DuckDuckGo Lite results")
+        return rows
+    blocks = root.xpath('//*[@data-type="web" or @data-type="infobox-web"]')
+    anchor = './/a[@href][.//*[contains(@class,"title")] or contains(@class,"heading")]'
+    snippet = './/*[contains(@class,"snippet-description") or contains(@class,"content") or contains(@class,"desc")]'
     rows = []
     for block in blocks:
         links = block.xpath(anchor)
@@ -43,10 +53,6 @@ def parse_page(provider, content):
             continue
         link = links[0]
         url = link.get("href", "")
-        if provider == "duckduckgo":
-            target = urlsplit(urljoin("https://duckduckgo.com", url))
-            if target.hostname in ("duckduckgo.com", "html.duckduckgo.com"):
-                url = parse_qs(target.query).get("uddg", [""])[0]
         titles = link.xpath('.//*[contains(@class,"title")]')
         rows.append(
             dict(
@@ -117,7 +123,7 @@ def lookup(query, provider):
         raise SearchUnavailable(f"rate limited. Retry after {int(remaining)+1}s")
     if provider == "instant":
         return instant_answer(query)
-    if key in ("brave", "duckduckgo"):
+    if key == "brave":
         from app.providers.rendered import rendered_search
 
         return rendered_search(provider, query)
@@ -126,7 +132,7 @@ def lookup(query, provider):
 
 def web_results(query, provider):
     headers = {
-        "User-Agent": "NexusAI/0.3.2 (+https://github.com/AmritRaj29/Nexus-AI)",
+        "User-Agent": "NexusAI/0.3.3 (+https://github.com/AmritRaj29/Nexus-AI)",
         "Accept-Language": "en-US,en;q=0.9",
     }
     params = {"q": query}
@@ -150,10 +156,9 @@ def web_results(query, provider):
             )
             for r in rows
         ]
-    url = {
-        "duckduckgo": "https://html.duckduckgo.com/html/",
-        "brave": "https://search.brave.com/search",
-    }[provider]
+    if provider != "duckduckgo":
+        raise SearchUnavailable("Unknown search provider")
+    url = "https://lite.duckduckgo.com/lite/"
     response = httpx.get(url, params=params, headers=headers, timeout=6)
     check_response(provider, response)
     if response.status_code != 200:

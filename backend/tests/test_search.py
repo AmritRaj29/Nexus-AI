@@ -30,7 +30,7 @@ class SearchTests(test_api.WorkspaceFixture):
             self.assertEqual(get.call_count, 1)
 
     def test_ddg_html(self):
-        page = '<div class="result web-result"><a href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fpython.org%2F" class="result__a">Python</a><a class="result__snippet">A <b>language</b></a></div>'
+        page = '<table><tr><td><a class="result-link" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fpython.org%2F">Python</a></td></tr><tr><td class="result-snippet">A language</td></tr></table>'
         self.assertEqual(
             web.parse_page("duckduckgo", page)[0]["href"], "https://python.org/"
         )
