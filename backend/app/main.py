@@ -172,6 +172,9 @@ from app.workspace import router
 
 from app.vision import router as vision_router
 from app.studio import router as studio_router
+from app.sites import router as site_router
+
+app.include_router(site_router)
 
 app.include_router(studio_router)
 
