@@ -78,7 +78,7 @@ export default function Website({
         onClick={() => panel.current.showModal()}
       >
         <Sparkles />
-        Build website
+        Static builder
       </button>
       <dialog
         ref={panel}

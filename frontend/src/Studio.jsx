@@ -1,3 +1,4 @@
+import Interactive from "./Interactive";
 import Website from "./Website";
 import portfolio from "./portfolio.html?raw";
 import { useState, useEffect, useRef } from "react";
@@ -301,6 +302,17 @@ export default function Studio({ active, model, provider }) {
           <h1>Coding Agent</h1>
         </div>
         <div className="st-actions">
+          <Interactive
+            model={model}
+            provider={provider}
+            locked={lock}
+            files={files}
+            call={call}
+            onAdd={(next, path) => {
+              remember(null);
+              update(next, path);
+            }}
+          />
           <Website
             model={model}
             provider={provider}

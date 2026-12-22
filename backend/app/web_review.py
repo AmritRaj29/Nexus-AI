@@ -4,6 +4,7 @@ import base64
 import json
 import os
 import sys
+import shutil
 from playwright.sync_api import sync_playwright, Error
 
 AUDIT = r"""() => {
@@ -50,12 +51,22 @@ def inspect(document):
         choices = (
             [{"executable_path": exe}]
             if exe
-            else [{"channel": "msedge"}, {"channel": "chrome"}, {}]
+            else (
+                [{"channel": "msedge"}, {"channel": "chrome"}, {}]
+                if sys.platform == "win32"
+                else [{"channel": "chrome"}]
+                + (
+                    [{"executable_path": shutil.which("chromium")}]
+                    if shutil.which("chromium")
+                    else []
+                )
+                + [{}]
+            )
         )
         for opt in choices:
             try:
                 browser = pw.chromium.launch(
-                    **opt, timeout=5000, chromium_sandbox=sys.platform == "win32"
+                    **opt, timeout=12000, chromium_sandbox=sys.platform == "win32"
                 )
                 break
             except Error:
@@ -71,7 +82,7 @@ def inspect(document):
         for width in (360, 768, 1366):
             page = context.new_page()
             page.set_viewport_size(dict(width=width, height=800))
-            page.set_default_timeout(1800)
+            page.set_default_timeout(4500)
             page.on(
                 "pageerror",
                 lambda e: (
@@ -101,7 +112,7 @@ def inspect(document):
                     try:
                         btn.scroll_into_view_if_needed(timeout=550)
                         before = frame.evaluate(STATE)
-                        btn.click(timeout=650)
+                        btn.click(timeout=1200)
                         page.wait_for_timeout(120)
                         if frame.evaluate(STATE) != before:
                             clicks += 1

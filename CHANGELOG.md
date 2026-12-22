@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0
+- Generate HTML, CSS and JavaScript directly from a brief with optional model-guided repair.
+- Review browser screenshots, layout issues, runtime errors and basic interaction checks.
+- Try a sandboxed live preview, revise and compare drafts, add files or export a standalone ZIP.
+- Preserve the previous component-based generator under Static builder.
+
 ## 0.4.3
 - Fetch the Google model catalog when a key is configured. A listing does not verify account quota.
 - Use generateContent for Helium and supported Flash models. Preserve conversation roles.

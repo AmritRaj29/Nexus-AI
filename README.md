@@ -1,14 +1,27 @@
 # NEXUS AI
 
-**A local-first AI workspace for coding and conversation** · [v0.4.3](CHANGELOG.md) · [Builds and Windows downloads](https://github.com/AmritRaj29/Nexus-AI/actions/workflows/checks.yml)
+**A local-first AI workspace for coding and conversation** · [v0.5.0](CHANGELOG.md) · [Builds and Windows downloads](https://github.com/AmritRaj29/Nexus-AI/actions/workflows/checks.yml)
 
 NEXUS runs a chat interface on your computer. Choose an installed Ollama model, ask a coding question, copy a highlighted snippet, and reopen the conversation later. The default setup uses Qwen 2.5 3B and needs no paid API key.
 
 ![NEXUS workspace showing chat, model selection and the plugin sidebar](docs/workspace.png)
 
-## Build a website from a brief
+## Interactive websites · v0.5.0
 
-Open **Coding Agent → Build website**. Describe the audience, purpose, tone, sections and any facts you want included. For example, try “Build a midnight-blue practice site for Java beginners with a learning path and a short FAQ.” Choose **Generate website**, then ask for a specific change with **Revise design**. Compare the previous version, download the HTML or add it as a new file and save the project. Draft history lasts only in the current session.
+Open **Coding Agent → Build website**. Try “Design an interactive Java practice dashboard in ink and amber. Let me filter questions by topic, reveal hints and track solved questions in memory. Include keyboard focus and smooth motion.”
+
+The selected model writes index.html, style.css and app.js from the brief. No preset page layout is supplied. The agent links the files, checks markup and reviews the result in an offline browser worker. It takes screenshots at 360, 768 and 1366 pixels, checks overflow, heading visibility, some contrast and anchor problems, captures JavaScript errors and tries up to three buttons per viewport until it sees a state change. These checks cannot certify every interaction or design choice.
+
+- **Auto-fix issues once** sends diagnostics and the draft back to the same model for up to one correction. The better-scoring draft stays available. With a cloud model this can use a second billable request. Closing the dialog may leave a request in progress.
+- **Review** displays the actual screenshots. **Code** shows the three sources. **Live → Run preview** runs generated JavaScript in a sandboxed frame. Choose Mobile, Tablet or Desktop to constrain its width. Stop the preview to reset it.
+- **Revise website** updates the draft. **Swap versions** switches between the latest pair. **Add to project** creates a new numbered folder without replacing other files. Save to persist it. Drafts expire when leaving Coding Agent.
+- **Download ZIP** exports just this site. Inspect the source before opening index.html. Exported code runs outside the preview sandbox. Avoid sensitive data and untrusted prompts. Generated sites are client-side projects with no backend, package installation or deployment. Browser review requires Edge or Chrome.
+
+[Live interactive generation check](https://github.com/AmritRaj29/Nexus-AI/actions/workflows/interactive.yml)
+
+## Static websites
+
+Open **Coding Agent → Static builder**. Describe the audience, purpose, tone, sections and any facts you want included. For example, try “Build a midnight-blue practice site for Java beginners with a learning path and a short FAQ.” Choose **Generate website**, then ask for a specific change with **Revise design**. Compare the previous version, download the HTML or add it as a new file and save the project. Draft history lasts only in the current session.
 
 The selected model plans the copy, hierarchy, type, colors, artwork and section layouts. A responsive renderer assembles a standalone static page from those choices. It escapes generated text and keeps scripts out. Check the copy before publishing. Forms, payments and server logic need separate implementation.
 

@@ -7,6 +7,7 @@ import json
 import re
 import subprocess
 import sys
+import os
 from pathlib import Path
 
 import httpx
@@ -195,7 +196,7 @@ def audit(document):
             [sys.executable, str(Path(__file__).with_name("web_review.py"))],
             input=document.encode(),
             capture_output=True,
-            timeout=26,
+            timeout=45,
             check=True,
         )
         return json.loads(proc.stdout)
@@ -206,7 +207,9 @@ def audit(document):
             images=[],
             clicks=0,
         )
-    except (OSError, subprocess.CalledProcessError, ValueError):
+    except (OSError, subprocess.CalledProcessError, ValueError) as exc:
+        if os.getenv("CI") and isinstance(exc, subprocess.CalledProcessError):
+            print(exc.stderr.decode(errors="replace")[-1800:], file=sys.stderr)
         return dict(
             widths=[],
             issues=["Browser review unavailable. Install Edge or Chrome."],
