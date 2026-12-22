@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.3
+- Fetch the Google model catalog when a key is configured. A listing does not verify account quota.
+- Use generateContent for Helium and supported Flash models. Preserve conversation roles.
+- Show separate key, request, permission, quota and model errors without exposing Google response bodies.
+
 ## 0.4.2
 - Generate and revise responsive standalone websites from natural language in Coding Agent.
 - Inspect layouts across three viewport sizes and compare drafts before saving.

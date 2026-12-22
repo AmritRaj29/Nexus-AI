@@ -299,6 +299,7 @@ export default function App() {
       const m = await getModels();
       if (id !== generation.current) return;
       setProvider(m.provider.toLowerCase());
+      setModelError(m.google_notice || "");
       setModels(m.models);
       setModel(
         (current) =>
@@ -309,7 +310,7 @@ export default function App() {
           m.models.find((x) => !x.id.startsWith("Google · "))?.id ||
           "",
       );
-      if (!m.models.length)
+      if (!m.models.length && !m.google_notice)
         setModelError("No models found. Run ollama list, then refresh models.");
     } catch (e) {
       if (id === generation.current)
@@ -553,7 +554,7 @@ export default function App() {
           <div className="profile">
             <div className="avatar">N</div>
             <div>
-              <b>NEXUS AI · 0.4.2</b>
+              <b>NEXUS AI · 0.4.3</b>
               <small>
                 {effective === "ollama" ? "Ollama" : effective} · SQLite history
               </small>
@@ -972,7 +973,7 @@ export default function App() {
                 {provider && <p>Provider · {effective}</p>}
                 <p>
                   {routes.gemini_configured
-                    ? "Google API key configured. Access depends on your account. Helium for everyday tasks, Neon for speed and Carbon for complex code."
+                    ? "Google key saved. Refresh models to check Google’s catalog. Listing does not guarantee free quota. Check your plan before use."
                     : "Optional cloud models · Run SETUP-GEMINI.cmd and restart to add Google Gemini. Google may charge for requests."}
                 </p>
                 {loadingModels && <p role="status">Loading models…</p>}

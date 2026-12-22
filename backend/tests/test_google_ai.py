@@ -30,6 +30,7 @@ class GoogleTests(WorkspaceFixture):
             request=httpx.Request("POST", ga.ENDPOINT),
             json={
                 "status": "completed",
+                "candidates": [{"content": {"parts": [block]}}],
                 "steps": [{"type": "model_output", "content": [block]}],
             },
         )
@@ -48,8 +49,8 @@ class GoogleTests(WorkspaceFixture):
         )
         self.assertEqual(r.status_code, 200, r.text)
         kwargs = self.post.call_args.kwargs
-        self.assertEqual(kwargs["json"]["model"], ga.TEXT[self.model])
-        self.assertFalse(kwargs["json"]["store"])
+        assert self.post.call_args.args[0].endswith("/gemini-helium:generateContent")
+        self.assertEqual(kwargs["json"]["contents"][0]["role"], "user")
         self.assertNotIn("private-test", str(kwargs["json"]))
 
     def test_site(self):
@@ -99,4 +100,70 @@ class GoogleTests(WorkspaceFixture):
         r = self.client.post("/api/video", headers=self.confirm, json=self.clip)
         self.assertEqual(r.status_code, 429)
         self.assertNotIn("private-test", r.text)
+        self.post.assert_awaited_once()
+
+    def test_discovery_and_flash(self):
+        name = "gemini-3.5-flash-lite"
+        entry = {
+            "name": "models/" + name,
+            "supportedGenerationMethods": ["generateContent"],
+        }
+        pages = [
+            {
+                "models": [
+                    {
+                        "name": "models/gemini-helium",
+                        "supportedGenerationMethods": ["embedContent"],
+                    }
+                ],
+                "nextPageToken": "next",
+            },
+            {"models": [entry]},
+        ]
+        with patch.object(
+            httpx.AsyncClient,
+            "get",
+            new=AsyncMock(side_effect=[httpx.Response(200, json=p) for p in pages]),
+        ), patch("app.main.get_provider") as factory:
+            factory.return_value.list_models = AsyncMock(
+                return_value=[{"name": "local"}]
+            )
+            data = self.client.get("/api/models").json()
+            self.assertEqual(
+                [x["id"] for x in data["models"]], ["local", "Google · " + name]
+            )
+            self.post.assert_not_awaited()
+        self.respond({"text": "hello"})
+        r = self.client.post(
+            "/api/stream", json={"question": "Hi", "model": "Google · " + name}
+        )
+        self.assertIn("hello", r.text)
+        self.assertTrue(self.post.call_args.args[0].endswith(name + ":generateContent"))
+
+    def test_catalog_error_keeps_local(self):
+        error = {
+            "error": {
+                "message": "private-test",
+                "details": [{"reason": "API_KEY_INVALID"}],
+            }
+        }
+        with patch.object(
+            httpx.AsyncClient,
+            "get",
+            new=AsyncMock(return_value=httpx.Response(400, json=error)),
+        ), patch("app.main.get_provider") as factory:
+            factory.return_value.list_models = AsyncMock(
+                return_value=[{"name": "local"}]
+            )
+            data = self.client.get("/api/models").json()
+            self.assertEqual(data["models"][0]["id"], "local")
+            self.assertIn("Invalid or expired", data["google_notice"])
+            self.assertNotIn("private-test", str(data))
+
+    def test_missing_model_no_retry(self):
+        self.respond({}, 404)
+        r = self.client.post(
+            "/api/stream", json={"question": "Hi", "model": self.model}
+        )
+        self.assertIn("HTTP 404", r.text)
         self.post.assert_awaited_once()
