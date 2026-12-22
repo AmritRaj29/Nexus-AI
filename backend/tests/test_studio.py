@@ -71,3 +71,18 @@ class StudioTests(WorkspaceFixture):
                 ),
             )
             self.assertEqual(r.status_code, 422)
+
+    def test_multiline_source_and_python_validation(self):
+        source = "def f():\n    return 1"
+        body = dict(task="return two", model="qwen", path="main.py", content=source)
+        with patch("app.studio.get_provider") as get:
+            reply = AsyncMock(return_value=r"def f():\n    return 2")
+            get.return_value.reply = reply
+            self.assertEqual(
+                self.client.post("/api/studio/propose", json=body).status_code, 422
+            )
+            self.assertIn(source, reply.call_args.args[0][0]["content"])
+            reply.return_value = "def f():\n    return 2"
+            self.assertEqual(
+                self.client.post("/api/studio/propose", json=body).status_code, 200
+            )

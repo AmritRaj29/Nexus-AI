@@ -1,5 +1,6 @@
 """Small, revisioned text projects. Project paths never touch the host filesystem."""
 
+import ast
 import difflib
 import json
 import re
@@ -96,9 +97,11 @@ async def propose(data: Proposal):
         "Keep unrelated behavior. Return ONLY the complete updated file in one fenced code block. "
         "No explanation, ellipses or omitted sections. Do not claim to have run tests."
     )
-    prompt = json.dumps(
-        {"task": data.task, "file": data.path, "source": data.content},
-        ensure_ascii=False,
+    # Keep multiline source literal. A small model can copy JSON escapes into code.
+    prompt = (
+        f"Task: {data.task}\nFile: {data.path}\nOriginal file follows. "
+        "Use real line breaks and preserve indentation.\n"
+        f"```\n{data.content}\n```"
     )
     try:
         result = (
@@ -117,6 +120,13 @@ async def propose(data: Proposal):
         raise HTTPException(422, "Incomplete response. Ask for a smaller edit.")
     if result.strip() == data.content.strip():
         raise HTTPException(422, "The model proposed no changes.")
+    if data.path.lower().endswith(".py"):
+        try:
+            ast.parse(result)
+        except (SyntaxError, ValueError, RecursionError):
+            raise HTTPException(
+                422, "Proposed Python did not parse. Try a smaller change."
+            )
     diff = difflib.unified_diff(
         data.content.splitlines(),
         result.splitlines(),
