@@ -97,6 +97,15 @@ async def propose(data: Proposal):
         "Keep unrelated behavior. Return ONLY the complete updated file in one fenced code block. "
         "No explanation, ellipses or omitted sections. Do not claim to have run tests."
     )
+    if data.path.lower().endswith((".html", ".htm", ".css")):
+        system += (
+            " For web pages, keep the heading and main actions visible above the fold. "
+            "Use high contrast text and responsive layouts that fit 360px and desktop. "
+            "Keep decorative shapes behind content in a separate bounded container. "
+            "Never transform the entire page. Avoid absolute positioning for text. "
+            "When asked for a standalone page, use an inline style block, remove unrelated "
+            "starter stylesheet links, and return a complete document ending with </html>."
+        )
     # Keep multiline source literal. A small model can copy JSON escapes into code.
     prompt = (
         f"Task: {data.task}\nFile: {data.path}\nOriginal file follows. "
@@ -120,6 +129,10 @@ async def propose(data: Proposal):
         raise HTTPException(422, "Incomplete response. Ask for a smaller edit.")
     if result.strip() == data.content.strip():
         raise HTTPException(422, "The model proposed no changes.")
+    if data.path.lower().endswith((".html", ".htm")) and re.search(
+        r"<html\b", result, re.I
+    ) and not re.search(r"</html\s*>", result, re.I):
+        raise HTTPException(422, "Incomplete HTML document. Try a shorter request.")
     if data.path.lower().endswith(".py"):
         try:
             ast.parse(result)

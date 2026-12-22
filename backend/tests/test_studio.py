@@ -86,3 +86,22 @@ class StudioTests(WorkspaceFixture):
             self.assertEqual(
                 self.client.post("/api/studio/propose", json=body).status_code, 200
             )
+
+    def test_html_instruction_and_truncation(self):
+        with patch("app.studio.get_provider") as get:
+            reply = AsyncMock(return_value="<html><body>Partial")
+            get.return_value.reply = reply
+            body = dict(
+                task="create a portfolio",
+                model="qwen",
+                path="index.html",
+                content="Hello",
+            )
+            self.assertEqual(
+                self.client.post("/api/studio/propose", json=body).status_code, 422
+            )
+            self.assertIn("360px", reply.call_args.args[1])
+            reply.return_value = "<html><body>Complete</body></html>"
+            self.assertEqual(
+                self.client.post("/api/studio/propose", json=body).status_code, 200
+            )

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1
+- Resolve only linked project CSS in static previews. Keep unrelated starter styles out of standalone pages.
+- Review proposed HTML or CSS in a larger desktop or mobile preview before applying changes.
+- Add a separate portfolio starter and guard against incomplete HTML documents.
+
 ## 0.4.0
 - Add Coding Agent with a multi-file editor, single-file AI suggestions, review, discard and undo.
 - Save a revision-checked project to SQLite and export it as a ZIP.

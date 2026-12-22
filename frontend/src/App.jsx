@@ -533,7 +533,7 @@ export default function App() {
           <div className="profile">
             <div className="avatar">N</div>
             <div>
-              <b>NEXUS AI · 0.4.0</b>
+              <b>NEXUS AI · 0.4.1</b>
               <small>
                 {provider === "ollama" ? "Ollama" : provider} · SQLite history
               </small>

@@ -1,3 +1,4 @@
+import portfolio from "./portfolio.html?raw";
 import { useState, useEffect, useRef } from "react";
 import {
   Download,
@@ -68,9 +69,33 @@ async function call(path = "", body, method = "POST", signal) {
 }
 function preview(files, name) {
   const template = document.createElement("template");
+  const entry = name.endsWith(".html") ? name : "index.html";
   template.innerHTML =
-    files[name.endsWith(".html") ? name : "index.html"] ||
-    "<p>Add index.html to preview your project.</p>";
+    files[entry] || "<p>Add index.html to preview your project.</p>";
+  // Resolve linked CSS from project memory, in document order, without fetching URLs.
+  const base = new URL(entry, "https://project.invalid/");
+  for (const link of template.content.querySelectorAll(
+    "link[rel~=stylesheet][href]",
+  )) {
+    const raw = link.getAttribute("href").trim();
+    if (!raw || /^(?:[a-z]+:|\/\/)/i.test(raw)) continue;
+    try {
+      const url = new URL(raw, base);
+      const path = decodeURIComponent(url.pathname.slice(1));
+      if (
+        url.origin !== base.origin ||
+        !path.endsWith(".css") ||
+        !Object.hasOwn(files, path)
+      )
+        continue;
+      const style = document.createElement("style");
+      style.textContent = files[path].replaceAll("<", "\\3c ");
+      if (link.media) style.media = link.media;
+      link.replaceWith(style);
+    } catch {
+      /* Ignore invalid references. */
+    }
+  }
   // Allow basic static markup only. Keep external resources and navigation out.
   for (const el of template.content.querySelectorAll("*")) {
     if (
@@ -91,20 +116,46 @@ function preview(files, name) {
           "placeholder",
           "value",
           "open",
+          "media",
+          "aria-hidden",
         ].includes(a.name)
       )
         el.removeAttribute(a.name);
   }
-  const css = Object.entries(files)
-    .filter(([p]) => p.endsWith(".css"))
-    .map(([, s]) => s)
-    .join("\n")
-    .replaceAll("<", "\\3c ");
   return (
-    "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\"><style>body{background:white}" +
-    css +
-    "</style>" +
+    '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'"><meta name="viewport" content="width=device-width, initial-scale=1">' +
     template.innerHTML
+  );
+}
+function WidePreview({ files, name }) {
+  const dialog = useRef(null);
+  const [phone, setPhone] = useState(false);
+  return (
+    <>
+      <button onClick={() => dialog.current.showModal()}>Expand</button>
+      <dialog
+        className="preview-dialog"
+        aria-label="Expanded preview"
+        ref={dialog}
+      >
+        <div className="st-row">
+          <b>Static preview</b>
+          <button aria-pressed={!phone} onClick={() => setPhone(false)}>
+            Desktop
+          </button>
+          <button aria-pressed={phone} onClick={() => setPhone(true)}>
+            Mobile
+          </button>
+          <button onClick={() => dialog.current.close()}>Close</button>
+        </div>
+        <iframe
+          title="Expanded project preview"
+          style={{ maxWidth: phone ? "390px" : "100%" }}
+          sandbox=""
+          srcDoc={preview(files, name)}
+        />
+      </dialog>
+    </>
   );
 }
 export default function Studio({ active, model, provider }) {
@@ -292,6 +343,26 @@ export default function Studio({ active, model, provider }) {
         <div className="st-panel">
           <div className="st-row">
             <b>Files</b>
+            <button
+              disabled={lock}
+              title="Open portfolio starter in its own file"
+              onClick={() =>
+                job("Opening portfolio", () => {
+                  const existing = Object.keys(files).find(
+                    (p) => p.toLowerCase() === "portfolio.html",
+                  );
+                  if (existing) {
+                    select(existing);
+                    remember(null);
+                    log("");
+                    return;
+                  }
+                  add("portfolio.html", portfolio);
+                })
+              }
+            >
+              Portfolio
+            </button>
             <button disabled={lock} onClick={() => job("Importing", github)}>
               <Github />
               Import
@@ -375,6 +446,12 @@ export default function Studio({ active, model, provider }) {
             <>
               <div className="st-row">
                 <b>Review changes</b>
+                {/\.(html|css)$/.test(name) && (
+                  <WidePreview
+                    files={{ ...files, [name]: patch.content }}
+                    name={name}
+                  />
+                )}
                 <button onClick={() => review(null)}>Discard</button>
                 <button
                   className="st-action"
@@ -428,6 +505,7 @@ export default function Studio({ active, model, provider }) {
               <div className="st-row">
                 <b>Live preview</b>
                 <small>HTML + CSS</small>
+                <WidePreview files={files} name={name} />
               </div>
               <iframe
                 title="Static project preview"

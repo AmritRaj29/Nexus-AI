@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Amrit Raj | Software Engineering Portfolio</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;color-scheme:dark}
+body{margin:0;background:#0c0b12;color:#f6f5fc;font:16px/1.6 "Segoe UI",Arial,sans-serif}
+main{width:min(1120px,89%);margin:auto}
+a{color:inherit;text-decoration:none}
+a:hover,a:focus-visible{color:#c6afff;text-decoration:underline}
+header,nav,.hero,footer,.buttons{display:flex;align-items:center;justify-content:space-between;gap:18px}
+header,section{border-bottom:1px solid #302d3b}
+header{padding:21px 0}
+.logo{font:bold 23px Arial;letter-spacing:-2px}
+em{color:#b89aff;font-style:normal}
+nav{gap:clamp(14px,3vw,38px);font-size:14px;color:#e1dfeb}
+.hero{padding:clamp(35px,7vw,92px) 0}
+.intro{flex:1;min-width:0}
+small{font:600 12px/1.5 monospace;text-transform:uppercase;letter-spacing:.13em;color:#c3afff}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(52px,8.85vw,112px);line-height:1.04;letter-spacing:-.06em;margin:18px 0 22px}
+h2{font-size:clamp(30px,4vw,48px);line-height:1.1;letter-spacing:-.045em;margin:10px 0 25px}
+h3{font-size:24px;letter-spacing:-.03em}
+p{color:#c3bfd1;max-width:58ch}
+.intro p{font-size:clamp(16px,1.6vw,21px);max-width:38ch}
+.buttons{justify-content:start;margin-top:30px;flex-wrap:wrap;font-size:14px;font-weight:600;gap:24px}
+.cta{border-radius:9px;background:#c2aaff;padding:12px 19px;color:#181029}
+.cta:hover,.cta:focus-visible{background:#e1d5ff;color:#181029}
+.art{width:40%;aspect-ratio:1;position:relative;isolation:isolate;background:radial-gradient(closest-side,#6038b045,transparent);animation:float 9s ease-in-out infinite alternate}
+.art i{position:absolute;inset:10% 26%;border:1.5px solid #c2aaff;border-radius:50%;transform:rotate(calc(var(--n)*8deg)) translateX(20%);box-shadow:0 0 9px #9b62fa44,inset 0 0 10px #7b4ae84d;border-color:#fff0ff #af8fff #6736cf #9557ff}
+@keyframes float{to{transform:rotate(16deg)}}
+section:not(.hero),footer{padding:54px 0}
+.cards,.bio{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+article{padding:26px;border:1px solid #393348;border-radius:16px;background:linear-gradient(130deg,#211c30aa,#121119);backdrop-filter:blur(12px)}
+article h3{margin:20px 0 9px}
+article a{display:inline-block;margin-top:20px;color:#cab4ff}
+.bio{gap:35px}
+footer{flex-wrap:wrap}
+footer h2{margin-bottom:0}
+@media(max-width:620px){
+header{gap:10px}nav{font-size:12px;gap:11px}.hero{flex-direction:column;align-items:start;gap:14px}
+h1{font-size:15vw}.art{width:min(73%,280px);align-self:center}
+.cards,.bio{grid-template-columns:1fr}section:not(.hero),footer{padding:34px 0}
+.buttons{gap:16px}.cta{padding:11px 13px}small{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.art{animation:none}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<main>
+<header id="home"><a class="logo" href="#home">AR<em>.</em></a>
+<nav><a href="#projects">Projects</a><a href="#about">About</a><a href="#skills">Skills</a><a href="#contact">Contact</a></nav></header>
+<section class="hero">
+<div class="intro">
+<small>Computer Science Student</small>
+<h1>Amrit Raj<em>.</em></h1>
+<p>I build developer tools and web apps, from local AI workspaces to coding platforms for students.</p>
+<div class="buttons"><a class="cta" href="#projects">View projects ↓</a><a href="https://github.com/AmritRaj29">GitHub →</a></div>
+</div>
+<div class="art" aria-hidden="true">
+<i style="--n:0"></i><i style="--n:1"></i><i style="--n:2"></i><i style="--n:3"></i><i style="--n:4"></i><i style="--n:5"></i><i style="--n:6"></i><i style="--n:7"></i><i style="--n:8"></i><i style="--n:9"></i><i style="--n:10"></i><i style="--n:11"></i><i style="--n:12"></i><i style="--n:13"></i><i style="--n:14"></i><i style="--n:15"></i><i style="--n:16"></i><i style="--n:17"></i><i style="--n:18"></i><i style="--n:19"></i><i style="--n:20"></i><i style="--n:21"></i><i style="--n:22"></i><i style="--n:23"></i><i style="--n:24"></i><i style="--n:25"></i><i style="--n:26"></i><i style="--n:27"></i><i style="--n:28"></i><i style="--n:29"></i><i style="--n:30"></i><i style="--n:31"></i><i style="--n:32"></i><i style="--n:33"></i><i style="--n:34"></i><i style="--n:35"></i><i style="--n:36"></i><i style="--n:37"></i><i style="--n:38"></i><i style="--n:39"></i><i style="--n:40"></i><i style="--n:41"></i><i style="--n:42"></i><i style="--n:43"></i><i style="--n:44"></i>
+</div>
+</section>
+<section id="projects">
+<small>01 / Selected work</small>
+<h2>Projects</h2>
+<div class="cards">
+<article><small>Python · React · Ollama</small><h3>NEXUS AI</h3>
+<p>A local AI workspace for chat, image analysis and coding. Review suggested edits before applying them to a project.</p>
+<a href="https://github.com/AmritRaj29/Nexus-AI">View repository →</a></article>
+<article><small>JavaScript · React · Tailwind</small><h3>Hackn’hex</h3>
+<p>A coding practice interface that brings problem categories, an editor and progress tracking into one place for learners.</p></article>
+</div>
+</section>
+<section class="bio">
+<div id="about"><small>02 / About</small><h2>About me</h2><p>I'm Amrit, a Computer Science student working toward a software engineering role. I like turning the problems I run into while learning to code into tools other students can use.</p></div>
+<div id="skills"><small>03 / Toolbox</small><h2>Skills</h2><p>Java, Python, JavaScript, React, HTML, CSS, Tailwind CSS, FastAPI, SQLite and Git.</p></div>
+</section>
+<footer id="contact"><div><small>04 / Contact</small><h2>Let's connect<em>.</em></h2></div><a class="cta" href="https://github.com/AmritRaj29">Find me on GitHub →</a></footer>
+</main>
+</body>
+</html>
