@@ -8,6 +8,8 @@ NEXUS runs a chat interface on your computer. Choose an installed Ollama model, 
 
 ## Coding Agent · v0.4
 
+![Coding Agent editor with the Orbit starter project and live HTML preview](docs/coding-agent.png)
+
 Open **Coding Agent** to try the included Orbit project. Select **style.css**, ask for a blue gradient, then choose **Suggest edit**. Review the diff and apply or discard the proposal. Undo is available immediately after applying. Select **test.js** and click **Run JS** to run the included checks.
 
 - **Project files** · Save one workspace in local SQLite. A version check prevents a stale tab from overwriting a newer save. Use ZIP to export the working copy before replacing files. Maximum 32 text files, 50,000 characters per file and 200,000 total.
