@@ -17,6 +17,7 @@ def connect():
 def init_db():
     with connect() as db:
         db.executescript(
+            "CREATE TABLE IF NOT EXISTS studio (id INTEGER PRIMARY KEY, revision INTEGER NOT NULL, files TEXT NOT NULL);"
             "CREATE TABLE IF NOT EXISTS preferences (id INTEGER PRIMARY KEY, memory TEXT NOT NULL);"
             "CREATE TABLE IF NOT EXISTS agents (id INTEGER PRIMARY KEY, name TEXT NOT NULL, prompt TEXT NOT NULL);"
             "CREATE TABLE IF NOT EXISTS conversations (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);"

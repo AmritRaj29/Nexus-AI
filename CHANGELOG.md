@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+- Add Coding Agent with a multi-file editor, single-file AI suggestions, review, discard and undo.
+- Save a revision-checked project to SQLite and export it as a ZIP.
+- Preview static HTML and CSS, run individual JavaScript checks on demand and import public GitHub files.
+- Add isolated API tests and a live Ollama edit workflow.
+
 ## 0.3.7
 - Open a temporary search window for explicit keyless DuckDuckGo and Brave searches. Import titles, links and excerpts when available.
 - Allow manual verification, reject changed queries and stop on HTTP 429. Auto stays in the background.

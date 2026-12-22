@@ -1,3 +1,4 @@
+import Studio from "./Studio";
 import ResultImport from "./ResultImport";
 import Answer from "./Answer";
 import { useEffect, useState, useRef } from "react";
@@ -38,6 +39,7 @@ import {
 } from "./api";
 const modes = {
   chat: "AI Chat",
+  studio: "Coding Agent",
   agents: "Agents",
   memory: "Memory",
   models: "Model hub",
@@ -46,6 +48,7 @@ const modes = {
 };
 const nav = {
   chat: MessageSquare,
+  studio: Code2,
   agents: Workflow,
   memory: Brain,
   models: Settings2,
@@ -530,7 +533,7 @@ export default function App() {
           <div className="profile">
             <div className="avatar">N</div>
             <div>
-              <b>NEXUS AI · 0.3.7</b>
+              <b>NEXUS AI · 0.4.0</b>
               <small>
                 {provider === "ollama" ? "Ollama" : provider} · SQLite history
               </small>
@@ -563,6 +566,7 @@ export default function App() {
             </button>
           </div>
         )}
+        <Studio model={model} provider={provider} active={page === "studio"} />
         {page === "chat" ? (
           <section
             className={"chat-area " + (!messages.length ? "welcome" : "")}
@@ -836,6 +840,8 @@ export default function App() {
               </div>
             </div>
           </section>
+        ) : page === "studio" ? (
+          null
         ) : (
           <section className="panel-page">
             <div className="page-heading">

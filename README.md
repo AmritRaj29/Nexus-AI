@@ -1,12 +1,23 @@
 # NEXUS AI
 
-**A local-first AI workspace for coding and conversation** · [v0.3.7](CHANGELOG.md) · [Builds and Windows downloads](https://github.com/AmritRaj29/Nexus-AI/actions/workflows/checks.yml)
+**A local-first AI workspace for coding and conversation** · [v0.4.0](CHANGELOG.md) · [Builds and Windows downloads](https://github.com/AmritRaj29/Nexus-AI/actions/workflows/checks.yml)
 
 NEXUS runs a chat interface on your computer. Choose an installed Ollama model, ask a coding question, copy a highlighted snippet, and reopen the conversation later. The default setup uses Qwen 2.5 3B and needs no paid API key.
 
 ![NEXUS workspace showing chat, model selection and the plugin sidebar](docs/workspace.png)
 
-## Try v0.3
+## Coding Agent · v0.4
+
+Open **Coding Agent** to try the included Orbit project. Select **style.css**, ask for a blue gradient, then choose **Suggest edit**. Review the diff and apply or discard the proposal. Undo is available immediately after applying. Select **test.js** and click **Run JS** to run the included checks.
+
+- **Project files** · Save one workspace in local SQLite. A version check prevents a stale tab from overwriting a newer save. Use ZIP to export the working copy before replacing files. Maximum 32 text files, 50,000 characters per file and 200,000 total.
+- **AI edits** · The active file (up to 7,000 characters) and instruction go to the selected provider. Remote providers may bill requests. Check proposed code before running it. Model output never writes to disk or executes automatically.
+- **Preview and tests** · A restricted static preview renders basic HTML with project stylesheets. Run JS executes the active synchronous JavaScript file in a temporary browser worker with network access restricted and a three-second time limit. Use trusted code only. No DOM, packages, shell or server-side execution.
+- **GitHub** · Import a public UTF-8 file using its GitHub blob URL. Use simple branch names and paths without spaces. The browser fetches the file from raw.githubusercontent.com. The app has no repository write access.
+
+[Live Qwen edit check](https://github.com/AmritRaj29/Nexus-AI/actions/workflows/studio.yml) · [Coding Agent implementation](backend/app/studio.py)
+
+## Chat and research
 
 | Task | How it works |
 | --- | --- |
@@ -19,7 +30,7 @@ NEXUS runs a chat interface on your computer. Choose an installed Ollama model, 
 
 Text extraction covers selectable PDF text (first 30 pages), DOCX, XLSX (first five sheets, 200 rows and 30 columns per sheet), UTF-8 text, CSV and code. No OCR or full-document indexing. Only open trusted files. Images support PNG, JPEG and WebP up to 16 megapixels. Live search can time out or return no results. In that case the draft stays available.
 
-## Upgrade from 0.2.x or 0.3.0 on Windows
+## Upgrade from 0.2.x or 0.3.x on Windows
 
 Stop the running app with Ctrl+C. Extract the complete Windows build into the folder containing the existing START-NEXUS.cmd, replacing matching app files. Run that launcher with internet available for dependencies. An upgrade from 0.2.x makes a plaintext backup beside the database (normally nexus.db.before-0.3). Keep it private. The launcher reuses the installed default model.
 

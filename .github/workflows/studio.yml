@@ -1,0 +1,24 @@
+name: Coding Agent live edit
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [backend/app/studio.py, backend/studio_live.py]
+permissions:
+  contents: read
+jobs:
+  edit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r backend/requirements.txt
+      - name: Start local Ollama and load Qwen
+        run: |
+          docker run -d --name ollama -p 127.0.0.1:11434:11434 ollama/ollama
+          curl --retry 18 --retry-all-errors --retry-delay 2 -fsS http://127.0.0.1:11434/api/version
+          docker exec ollama ollama pull qwen2.5:3b
+      - run: python backend/studio_live.py
