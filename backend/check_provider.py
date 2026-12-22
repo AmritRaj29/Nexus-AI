@@ -5,13 +5,22 @@ import httpx
 from app.context import search
 from app.config import settings
 from app.providers import serp
-from app.providers.web import SearchUnavailable
+from app.providers.web import SearchUnavailable, browser_mode
 from urllib.parse import urlsplit
 
 
 def check(provider):
     try:
-        results = search("Python programming tutorials for beginners", provider)
+        visible = "--browser" in sys.argv and browser_mode(provider)
+        if visible:
+            print(
+                provider,
+                "Opening a temporary window. Complete verification if asked.",
+                flush=True,
+            )
+        results = search(
+            "Python programming tutorials for beginners", provider, visible=visible
+        )
     except httpx.HTTPStatusError as e:
         raise SystemExit(f"{provider}: HTTP {e.response.status_code}")
     except (SearchUnavailable, httpx.RequestError) as e:
@@ -27,9 +36,8 @@ def check(provider):
         raise SystemExit(
             f"{provider}: need two full results with titles, snippets and unique URLs"
         )
-    assert any(
-        "python" in (title + body).lower() for url, title, body in results
-    ), "No relevant result"
+    if not any("python" in (title + body).lower() for url, title, body in results):
+        raise SystemExit("No relevant result")
 
 
 if __name__ == "__main__":
@@ -53,10 +61,17 @@ if __name__ == "__main__":
                 failed = True
         if failed:
             if not settings.nexus_serpapi_key:
-                print("Optional: run SETUP-SEARCH.cmd to use your own SerpApi key, then restart NEXUS.")
-                print("Without a key, use Web > Open in browser and Paste browser results.")
+                print(
+                    "Optional: run SETUP-SEARCH.cmd to use your own SerpApi key, then restart NEXUS."
+                )
+                print(
+                    "Without a key, use Web > Open in browser and Paste browser results."
+                )
             else:
-                print("Check provider messages, account quota and network. Never share your key.")
+                print(
+                    "Check provider messages, account quota and network. Never share your key."
+                )
         sys.exit(int(failed))
     else:
         check(sys.argv[1])
+        print(sys.argv[1], "PASS")

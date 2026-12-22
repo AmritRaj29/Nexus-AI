@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.7
+- Open a temporary search window for explicit keyless DuckDuckGo and Brave searches. Import titles, links and excerpts when available.
+- Allow manual verification, reject changed queries and stop on HTTP 429. Auto stays in the background.
+- Exercise the window path in direct diagnostics. Offer API setup and a two-engine check in one session.
+
 ## 0.3.6
 - Distinguish DuckDuckGo verification pages from other HTTP 202 responses. Report local versus provider rate limits.
 - Preserve screenshot detail and ask the vision model to distinguish checked items, app versions and vision labels.

@@ -13,6 +13,13 @@ def configure():
     )
     print("The key stays in backend/.env in plain text. Do not share this file.")
     print("Get your key at https://serpapi.com/manage-api-key")
+    if (
+        input("Open the SerpApi key page in your browser? [y/N] ").strip().lower()
+        == "y"
+    ):
+        import webbrowser
+
+        webbrowser.open("https://serpapi.com/manage-api-key")
     key = getpass(
         "Paste your key here (hidden), type REMOVE to disable, or Enter to cancel: "
     ).strip()
@@ -24,7 +31,20 @@ def configure():
         raise SystemExit("Invalid key format. No changes made.")
     path = Path(__file__).with_name(".env")
     set_key(str(path), "NEXUS_SERPAPI_KEY", key)
-    print("Saved. Restart NEXUS. Run CHECK-SEARCH.cmd to test each provider.")
+    print("Saved. Restart NEXUS to load the updated settings.")
+    if (
+        key
+        and input("Test both engines now? May use two searches. [y/N] ").strip().lower()
+        == "y"
+    ):
+        import subprocess
+        import sys
+
+        raise SystemExit(
+            subprocess.call(
+                [sys.executable, "check_provider.py", "both"], cwd=path.parent
+            )
+        )
 
 
 if __name__ == "__main__":

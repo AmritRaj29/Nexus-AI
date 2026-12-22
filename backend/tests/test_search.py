@@ -75,7 +75,9 @@ class SearchTests(test_api.WorkspaceFixture):
             self.assertEqual(get.call_count, 1)
 
     def test_ddg_challenge_pauses_route(self):
-        with patch.object(httpx, "get", return_value=rsp(202, text='<form id="challenge-form">')) as get:
+        with patch.object(
+            httpx, "get", return_value=rsp(202, text='<form id="challenge-form">')
+        ) as get:
             with self.assertRaisesRegex(web.SearchUnavailable, "verification page"):
                 search("Example", "duckduckgo")
             with self.assertRaisesRegex(web.SearchUnavailable, "paused"):
@@ -86,7 +88,7 @@ class SearchTests(test_api.WorkspaceFixture):
         with self.assertRaisesRegex(web.SearchUnavailable, "NEXUS default"):
             web.check_response("brave", rsp(429))
         with self.assertRaisesRegex(web.SearchUnavailable, "45s .*provider"):
-            web.check_response("brave", rsp(429, headers={"Retry-After":"45"}))
+            web.check_response("brave", rsp(429, headers={"Retry-After": "45"}))
 
     def test_provider_lock(self):
         with patch(
@@ -182,3 +184,52 @@ class SearchTests(test_api.WorkspaceFixture):
             with self.assertRaises(web.SearchUnavailable) as failure:
                 search("Python", "duckduckgo")
             self.assertNotIn("fixture", str(failure.exception))
+
+    def test_explicit_browser_search_returns_selected_sources(self):
+        async def answer(model, messages):
+            self.assertIn("Python language", messages[-1]["content"])
+            yield "Answer [1]"
+
+        for provider in ("duckduckgo", "brave"):
+            rows = [
+                dict(href="https://python.org/", title="Python", body="Python language")
+            ]
+            with patch(
+                "app.providers.rendered.rendered_search", return_value=rows
+            ) as read, patch("app.workspace.tokens", answer):
+                r = self.client.post(
+                    "/api/stream",
+                    json=dict(
+                        question="Python",
+                        web=True,
+                        visible_search=True,
+                        engine=provider,
+                        model="text",
+                    ),
+                )
+                read.assert_called_once_with(provider, "Python", visible=True)
+                self.assertIn("(browser)", r.text)
+                self.assertIn("https://python.org/", r.text)
+
+    def test_configured_search_skips_window(self):
+        with patch.object(
+            web.settings, "nexus_serpapi_key", SecretStr("fixture")
+        ), patch("app.providers.rendered.rendered_search") as browser, patch(
+            "app.providers.serp.query", return_value=[]
+        ) as api:
+            for provider in ("duckduckgo", "brave"):
+                search("Python", provider, visible=True)
+                api.assert_called_with(provider, "Python")
+            browser.assert_not_called()
+
+    def test_browser_rate_limit_stops_before_parsing(self):
+        from app.providers.rendered import navigate
+        from unittest.mock import Mock
+
+        page = Mock(url="https://search.brave.com/search?q=Python")
+        page.goto.return_value = Mock(status=429, headers={"retry-after": "30"})
+        with self.assertRaisesRegex(web.SearchUnavailable, "HTTP 429"):
+            navigate(page, "brave", "Python", True)
+        page.evaluate.assert_not_called()
+        with self.assertRaisesRegex(web.SearchUnavailable, "paused"):
+            search("Python", "brave", visible=True)

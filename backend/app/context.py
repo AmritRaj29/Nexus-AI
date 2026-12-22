@@ -77,7 +77,7 @@ def extract(name, encoded):
     return text.strip(), None
 
 
-def search(query, backend="duckduckgo"):
+def search(query, backend="duckduckgo", *, visible=False):
     """Return safe, deduplicated snippets, never arbitrary result-page content."""
     if backend == "google news":
         import httpx
@@ -117,7 +117,7 @@ def search(query, backend="duckduckgo"):
                 "format": "json",
             },
             headers={
-                "User-Agent": "NexusAI/0.3.6 (https://github.com/AmritRaj29/Nexus-AI)"
+                "User-Agent": "NexusAI/0.3.7 (https://github.com/AmritRaj29/Nexus-AI)"
             },
             timeout=6,
         )
@@ -134,7 +134,7 @@ def search(query, backend="duckduckgo"):
     else:
         from app.providers.web import lookup
 
-        results = lookup(query, backend)
+        results = lookup(query, backend, visible=visible)
     sources = {}
     for row in results:
         url = str(row.get("href") or "").strip()

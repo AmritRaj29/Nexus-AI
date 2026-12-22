@@ -1,6 +1,6 @@
 # NEXUS AI
 
-**A local-first AI workspace for coding and conversation** · [v0.3.6](CHANGELOG.md) · [Builds and Windows downloads](https://github.com/AmritRaj29/Nexus-AI/actions/workflows/checks.yml)
+**A local-first AI workspace for coding and conversation** · [v0.3.7](CHANGELOG.md) · [Builds and Windows downloads](https://github.com/AmritRaj29/Nexus-AI/actions/workflows/checks.yml)
 
 NEXUS runs a chat interface on your computer. Choose an installed Ollama model, ask a coding question, copy a highlighted snippet, and reopen the conversation later. The default setup uses Qwen 2.5 3B and needs no paid API key.
 
@@ -25,11 +25,11 @@ Stop the running app with Ctrl+C. Extract the complete Windows build into the fo
 
 ## Direct search checks
 
-Enable **Web** and pick **DuckDuckGo** or **Brave** to restrict the request to one provider. Auto keeps the cross-provider fallback. The browser link opens your query separately and does not import a result.
+Enable **Web** and pick **DuckDuckGo** or **Brave** to restrict the request to one provider. Auto keeps the cross-provider fallback. With no key, sending a question opens a temporary browser on the computer running NEXUS. Complete any verification within 90 seconds. Keep the query unchanged. The window closes after NEXUS reads the result snippets. Close the window to cancel. The separate browser link is for manual copy and paste. HTTP 429 stops the request. Neither route guarantees access.
 
-- **DuckDuckGo** reads the Lite result list. **DDG Instant Answer** is a separate topic-summary option. A summary never qualifies as full search.
+- **DuckDuckGo** uses the main search page for explicit browser searches and Lite for background Auto searches. **DDG Instant Answer** is a separate topic-summary option. A summary never qualifies as full search.
 - **Brave** uses a fresh Edge or Chrome context on Windows (Chrome on Linux or macOS) unless configured with an API. The app does not use your browser profile. Public providers can refuse automated requests. HTTP 202 or 429 may prevent retrieval.
-- **Optional API mode for both** · Run START-NEXUS.cmd once to install dependencies. Run SETUP-SEARCH.cmd and paste your own [SerpApi key](https://serpapi.com/manage-api-key) at the hidden prompt. Restart NEXUS. The key is stored in plaintext in backend/.env as NEXUS_SERPAPI_KEY. Run setup again and enter REMOVE to disable it. A separate BRAVE_API_KEY takes precedence for Brave. API queries, including automatic fallback, can use credits. Only enable this if you want your web queries sent to those services. Keep your .env private.
+- **Optional API mode for both** · Run START-NEXUS.cmd once to install dependencies. Run SETUP-SEARCH.cmd and paste your own [SerpApi key](https://serpapi.com/manage-api-key) at the hidden prompt. The script offers to test both engines. Restart NEXUS. The key is stored in plaintext in backend/.env as NEXUS_SERPAPI_KEY. Run setup again and enter REMOVE to disable it. A separate BRAVE_API_KEY takes precedence for Brave. API queries, including automatic fallback, can use credits. Only enable this if you want your web queries sent to those services. Keep your .env private.
 - **Verify on your network** · Run CHECK-SEARCH.cmd. A pass requires two distinct links with titles, excerpts and a relevant result. A successful API response in a unit test is not evidence of live service availability.
 - **Manual import** · Choose an engine, type a question and click the browser link. Copy titles, links and snippets into Paste browser results. Review the excerpts before sending. If the browser omits rich text, use one URL and an excerpt of at least 12 characters per line. Imported content replaces live search for that turn. It goes to the configured model and links appear in saved replies.
 

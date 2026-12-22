@@ -119,7 +119,13 @@ def check_response(provider, response):
     response.raise_for_status()
 
 
-def lookup(query, provider):
+def browser_mode(provider):
+    return provider in ("brave", "duckduckgo") and not serp.enabled(provider) and not (
+        provider == "brave" and settings.brave_api_key
+    )
+
+
+def lookup(query, provider, visible=False):
     key = "brave-api" if provider == "brave" and settings.brave_api_key else provider
     if serp.enabled(provider):
         key = "serpapi"
@@ -130,16 +136,16 @@ def lookup(query, provider):
         return serp.query(provider, query)
     if provider == "instant":
         return instant_answer(query)
-    if key == "brave":
+    if key == "brave" or (visible and key == "duckduckgo"):
         from app.providers.rendered import rendered_search
 
-        return rendered_search(provider, query)
+        return rendered_search(provider, query, visible=visible)
     return web_results(query, provider)
 
 
 def web_results(query, provider):
     headers = {
-        "User-Agent": "NexusAI/0.3.6 (+https://github.com/AmritRaj29/Nexus-AI)",
+        "User-Agent": "NexusAI/0.3.7 (+https://github.com/AmritRaj29/Nexus-AI)",
         "Accept-Language": "en-US,en;q=0.9",
     }
     params = {"q": query}

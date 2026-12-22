@@ -355,6 +355,11 @@ export default function App() {
     setError("");
     setFile(f);
   }
+  const browserSearch =
+    web &&
+    !pasted.length &&
+    !routes.search_proxy &&
+    (engine === "duckduckgo" || (engine === "brave" && !routes.brave_direct));
   async function send() {
     const question = input.trim();
     if (!question || busy || !model || blocked) return;
@@ -386,6 +391,7 @@ export default function App() {
           agent,
           web,
           engine,
+          visible_search: browserSearch,
           pasted: web ? pasted : [],
           name: file?.name || "",
           file: encoded,
@@ -524,7 +530,7 @@ export default function App() {
           <div className="profile">
             <div className="avatar">N</div>
             <div>
-              <b>NEXUS AI · 0.3.6</b>
+              <b>NEXUS AI · 0.3.7</b>
               <small>
                 {provider === "ollama" ? "Ollama" : provider} · SQLite history
               </small>
@@ -678,6 +684,8 @@ export default function App() {
                         : engine === "auto"
                           ? "Up to 400 characters may go to DuckDuckGo, Brave, Wikipedia or Google News."
                           : "Selected provider only · up to 400 characters."}
+                      {browserSearch &&
+                        " Opens a temporary browser window. Complete verification if asked. Results return automatically."}
                       {!pasted.length &&
                         routes.search_proxy &&
                         (engine === "auto" ||

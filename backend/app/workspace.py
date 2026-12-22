@@ -1,6 +1,6 @@
 from app.providers import serp
 from typing import Literal
-from app.providers.web import SearchUnavailable
+from app.providers.web import SearchUnavailable, browser_mode
 import re
 from app.vision import choose
 import asyncio
@@ -107,6 +107,7 @@ class Turn(BaseModel):
     model: str = Field(min_length=1, max_length=150)
     agent: str = "general"
     web: bool = False
+    visible_search: bool = False
     engine: Literal[
         "auto", "instant", "duckduckgo", "brave", "google news", "wikipedia"
     ] = "auto"
@@ -284,11 +285,16 @@ async def stream(data: Turn, request: Request):
                         label += " via SerpApi"
                     if await request.is_disconnected():
                         return
-                    yield event(status=f"Searching {label}…")
+                    visible = data.visible_search and data.engine == provider and browser_mode(provider)
+                    if visible:
+                        label += " (browser)"
+                        yield event(status=f"Searching {label}. Complete verification if asked. Close window to cancel.")
+                    else:
+                        yield event(status=f"Searching {label}…")
                     try:
                         sources = await asyncio.wait_for(
-                            asyncio.to_thread(search, question[:400], provider),
-                            28 if provider in ("brave", "duckduckgo") else 7,
+                            asyncio.to_thread(search, question[:400], provider, **({"visible": True} if visible else {})),
+                            120 if visible else 35 if provider in ("brave", "duckduckgo") else 7,
                         )
                     except (asyncio.TimeoutError, httpx.TimeoutException):
                         reason = "timed out"

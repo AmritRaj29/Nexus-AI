@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [backend/check_provider.py, backend/app/providers/web.py]
+    paths: [backend/check_provider.py, backend/app/providers/web.py, backend/app/providers/rendered.py]
 permissions:
   contents: read
 jobs:
@@ -20,4 +20,4 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r backend/requirements.txt
-      - run: python backend/check_provider.py ${{ matrix.provider }}
+      - run: xvfb-run -a python backend/check_provider.py ${{ matrix.provider }} --browser
