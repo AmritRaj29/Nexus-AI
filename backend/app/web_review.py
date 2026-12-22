@@ -79,19 +79,20 @@ def inspect(document):
             reduced_motion="reduce",
         )
         context.route("**/*", lambda r: r.abort())
+        page = context.new_page()
         for width in (360, 768, 1366):
-            page = context.new_page()
             page.set_viewport_size(dict(width=width, height=800))
             page.set_default_timeout(4500)
-            page.on(
-                "pageerror",
-                lambda e: (
+
+            def on_error(e):
+                if len(issues) < 15:
                     issues.append(f"{width}px JS: {str(e)[:120]}")
-                    if len(issues) < 15
-                    else None
-                ),
-            )
-            page.on("dialog", lambda d: d.dismiss())
+
+            def on_dialog(dialog):
+                dialog.dismiss()
+
+            page.on("pageerror", on_error)
+            page.on("dialog", on_dialog)
             try:
                 page.set_content(
                     '<body style="margin:0"><iframe sandbox="allow-scripts" style="width:100%;height:100vh;border:0;display:block"></iframe></body>'
@@ -125,7 +126,9 @@ def inspect(document):
             except Error:
                 issues.append(f"{width}px unable to finish inspection")
             finally:
-                page.close()
+                page.remove_listener("pageerror", on_error)
+                page.remove_listener("dialog", on_dialog)
+                page.set_content("<body></body>")
         browser.close()
     return dict(
         widths=widths,
