@@ -1,0 +1,128 @@
+"""Short-lived Chromium review worker. Only receives the preview over stdin."""
+
+import base64
+import json
+import os
+import sys
+from playwright.sync_api import sync_playwright, Error
+
+AUDIT = r"""() => {
+ const issues=[], rect=e=>e.getBoundingClientRect(), visible=e=>rect(e).width && rect(e).height && getComputedStyle(e).visibility!=='hidden';
+ const h=document.querySelector('h1');
+ if (!h || !visible(h) || !h.textContent.trim()) issues.push("Missing visible h1");
+ else if(rect(h).top>innerHeight || rect(h).bottom<0) issues.push("Headline outside initial viewport");
+ if(document.documentElement.scrollWidth>innerWidth+2) issues.push("Horizontal overflow");
+ const labels=[...document.querySelectorAll("nav a,nav button,h1")].filter(visible).slice(0,24);
+ if(labels.some((a,i)=>labels.slice(i+1).some(b=>{
+   let x=rect(a),y=rect(b);
+   return !a.contains(b)&&!b.contains(a)&&Math.min(x.right,y.right)-Math.max(x.left,y.left)>3&&Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top)>3
+ }))) issues.push("Navigation or title overlap");
+ if([...document.links].some(a=>a.getAttribute("href")==="#" || (a.hash&&!document.getElementById(a.hash.slice(1))))) issues.push("Broken anchor link");
+ const lum=s=>{
+   if(!s.startsWith('rgb('))return null;
+   return s.match(/[0-9.]+/g).slice(0,3).reduce((r,x,i)=>{
+    let v=x/255;return r+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
+   },0)
+ };
+ for(const el of [...document.querySelectorAll('h1,h2,p,button,a')].slice(0,45)){
+   if(!visible(el)||!el.textContent.trim())continue;
+   const s=getComputedStyle(el),fg=lum(s.color);
+   let bg=null;
+   for(let p=el;p;p=p.parentElement){
+     const b=getComputedStyle(p);
+     if(b.backgroundImage!=='none')break;
+     bg=lum(b.backgroundColor);if(bg!==null||b.backgroundColor!=='rgba(0, 0, 0, 0)')break;
+   }
+   if(bg!==null&&fg!==null&&(Math.max(bg,fg)+.05)/(Math.min(bg,fg)+.05)<(parseFloat(s.fontSize)>=24?3:4.5)){
+     issues.push("Low contrast on "+el.tagName);break
+   }
+ }
+ return issues;
+}"""
+STATE = """()=>[document.body.innerHTML.slice(0,100000),scrollY,location.hash,[...document.querySelectorAll('input,select,textarea')].map(x=>[x.value,x.checked])]"""
+
+
+def inspect(document):
+    issues, images, widths = [], [], []
+    clicks = 0
+    with sync_playwright() as pw:
+        exe = os.getenv("NEXUS_TEST_CHROMIUM")
+        choices = (
+            [{"executable_path": exe}]
+            if exe
+            else [{"channel": "msedge"}, {"channel": "chrome"}, {}]
+        )
+        for opt in choices:
+            try:
+                browser = pw.chromium.launch(
+                    **opt, timeout=5000, chromium_sandbox=sys.platform == "win32"
+                )
+                break
+            except Error:
+                if opt == choices[-1]:
+                    raise
+        context = browser.new_context(
+            offline=True,
+            accept_downloads=False,
+            service_workers="block",
+            reduced_motion="reduce",
+        )
+        context.route("**/*", lambda r: r.abort())
+        for width in (360, 768, 1366):
+            page = context.new_page()
+            page.set_viewport_size(dict(width=width, height=800))
+            page.set_default_timeout(1800)
+            page.on(
+                "pageerror",
+                lambda e: (
+                    issues.append(f"{width}px JS: {str(e)[:120]}")
+                    if len(issues) < 15
+                    else None
+                ),
+            )
+            page.on("dialog", lambda d: d.dismiss())
+            try:
+                page.set_content(
+                    '<body style="margin:0"><iframe sandbox="allow-scripts" style="width:100%;height:100vh;border:0;display:block"></iframe></body>'
+                )
+                page.evaluate(
+                    """doc=>new Promise(resolve=>{const f=document.querySelector('iframe');f.onload=()=>resolve(true);f.srcdoc=doc})""",
+                    document,
+                )
+                frame = page.frames[1]
+                page.wait_for_timeout(220)
+                widths.append(width)
+                issues.extend(f"{width}px {m}" for m in frame.evaluate(AUDIT))
+                images.append(
+                    base64.b64encode(page.screenshot(type="jpeg", quality=58)).decode()
+                )
+                changed = False
+                for btn in frame.locator("button:visible:enabled").all()[:3]:
+                    try:
+                        btn.scroll_into_view_if_needed(timeout=550)
+                        before = frame.evaluate(STATE)
+                        btn.click(timeout=650)
+                        page.wait_for_timeout(120)
+                        if frame.evaluate(STATE) != before:
+                            clicks += 1
+                            changed = True
+                            break
+                    except Error:
+                        continue
+                if not changed:
+                    issues.append(f"{width}px no button state change detected")
+            except Error:
+                issues.append(f"{width}px unable to finish inspection")
+            finally:
+                page.close()
+        browser.close()
+    return dict(
+        widths=widths,
+        images=images,
+        issues=list(dict.fromkeys(issues))[:15],
+        clicks=clicks,
+    )
+
+
+if __name__ == "__main__":
+    print(json.dumps(inspect(sys.stdin.buffer.read().decode())))

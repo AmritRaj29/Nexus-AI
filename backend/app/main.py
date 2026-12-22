@@ -191,6 +191,8 @@ from app.vision import router as vision_router
 from app.studio import router as studio_router
 from app.sites import router as site_router
 
+from app.web_agent import router as web_agent_router
+app.include_router(web_agent_router)
 app.include_router(site_router)
 app.include_router(google_ai.router)
 

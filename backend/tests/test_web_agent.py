@@ -1,0 +1,108 @@
+from unittest.mock import patch, AsyncMock
+import os
+import io
+import zipfile
+from test_api import WorkspaceFixture
+from app.web_agent import Source, package, audit
+from app.providers.google_ai import TEXT
+
+
+def sample():
+    return Source(
+        html="<html><body><h1>Birds</h1><button>Start</button></body></html>",
+        css="body{background:white;color:black}button{transition:color .2s}",
+        js='document.querySelector("button").addEventListener("click",e=>e.target.textContent="Done")',
+    )
+
+
+class AgentTests(WorkspaceFixture):
+    brief = {"model": "local", "task": "Make a quiz"}
+
+    def test_package_and_export(self):
+        files, preview = package(sample())
+        self.assertIn("sha256-", preview)
+        self.assertIn('src="app.js"', files["index.html"])
+        self.assertIn('href="style.css"', files["index.html"])
+        r = self.client.post("/api/studio/export", json=dict(files=files, revision=0))
+        with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+            self.assertEqual({k: z.read(k).decode() for k in z.namelist()}, files)
+
+    def test_reject_active_markup(self):
+        for item in [
+            "<iframe></iframe>",
+            '<a onclick="x()">x</a>',
+            '<img src="https://example.org">',
+            "<script>alert(1)</script>",
+            '<meta http-equiv="refresh" content="0">',
+        ]:
+            s = sample()
+            s.html = s.html.replace("<h1>", item + "<h1>")
+            with self.assertRaises(ValueError):
+                package(s)
+
+    def test_repair_feedback(self):
+        with patch(
+            "app.web_agent.write", new=AsyncMock(return_value=sample())
+        ) as write, patch(
+            "app.web_agent.audit",
+            side_effect=[
+                dict(widths=[360], issues=["overflow"]),
+                dict(widths=[360], issues=[]),
+            ],
+        ):
+            d = self.client.post("/api/studio/generate", json=self.brief).json()
+            self.assertTrue(d["repaired"])
+            self.assertEqual(write.await_count, 2)
+            self.assertEqual(write.call_args.args[2], ["overflow"])
+            self.assertEqual(self.client.get("/api/studio").json()["revision"], 0)
+
+    def test_keep_best(self):
+        with patch(
+            "app.web_agent.write", new=AsyncMock(side_effect=[sample(), ValueError()])
+        ), patch(
+            "app.web_agent.audit", return_value=dict(widths=[360], issues=["error"])
+        ):
+            d = self.client.post("/api/studio/generate", json=self.brief).json()
+            self.assertEqual(d["attempts"], 2)
+            self.assertFalse(d["repaired"])
+
+    def test_revision(self):
+        s = sample()
+        raw = "\n".join(
+            f"```{lang}\n{code}\n```" for lang, code in s.model_dump().items()
+        )
+        with patch(
+            "app.web_agent.google_ai.reply", new=AsyncMock(return_value=raw)
+        ) as reply, patch(
+            "app.web_agent.audit", return_value=dict(widths=[360], issues=["error"])
+        ):
+            r = self.client.post(
+                "/api/studio/generate",
+                json={
+                    **self.brief,
+                    "model": next(iter(TEXT)),
+                    "previous": s.model_dump(),
+                    "repair": False,
+                },
+            )
+            self.assertEqual(r.status_code, 200)
+            reply.assert_awaited_once()
+            self.assertIn("Birds", reply.call_args.args[0][0]["content"])
+
+    def test_real_browser(self):
+        s = sample()
+        review = audit(package(s)[1])
+        if (
+            not review["widths"]
+            and not os.getenv("CI")
+            and not os.getenv("NEXUS_TEST_CHROMIUM")
+        ):
+            self.skipTest("Browser unavailable")
+        self.assertEqual(review["issues"], [])
+        self.assertEqual(review["clicks"], 3)
+        self.assertEqual(len(review["images"]), 3)
+        s.css = "body{width:1700px;background:#fff;color:#eee}"
+        s.js = "throw Error('broken')"
+        problems = " ".join(audit(package(s)[1])["issues"])
+        for expected in ["broken", "overflow", "contrast", "no button"]:
+            self.assertIn(expected, problems)
