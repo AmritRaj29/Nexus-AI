@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2
+- Generate and revise responsive standalone websites from natural language in Coding Agent.
+- Inspect layouts across three viewport sizes and compare drafts before saving.
+- Add optional Google Gemini chat, code edits and web design alongside local Ollama models.
+- Add paid text-to-video generation with per-request confirmation and MP4 download.
+
 ## 0.4.1
 - Resolve only linked project CSS in static previews. Keep unrelated starter styles out of standalone pages.
 - Review proposed HTML or CSS in a larger desktop or mobile preview before applying changes.

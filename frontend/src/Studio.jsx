@@ -1,3 +1,4 @@
+import Website from "./Website";
 import portfolio from "./portfolio.html?raw";
 import { useState, useEffect, useRef } from "react";
 import {
@@ -300,6 +301,15 @@ export default function Studio({ active, model, provider }) {
           <h1>Coding Agent</h1>
         </div>
         <div className="st-actions">
+          <Website
+            model={model}
+            provider={provider}
+            locked={lock}
+            files={files}
+            onAdd={add}
+            call={call}
+            preview={preview}
+          />
           <small>
             {dirty
               ? "Unsaved changes"

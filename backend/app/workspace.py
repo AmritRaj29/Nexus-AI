@@ -6,6 +6,7 @@ from app.vision import choose
 import asyncio
 import json
 import httpx
+from app.providers import google_ai
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, ConfigDict
@@ -116,6 +117,9 @@ class Turn(BaseModel):
 
 
 async def tokens(model, messages):
+    if google_ai.is_google(model):
+        yield await google_ai.reply(messages[1:], messages[0]["content"], model)
+        return
     local = settings.ai_provider.lower() == "ollama"
     url = (
         settings.ollama_base_url.rstrip("/") + "/api/chat"
@@ -170,7 +174,9 @@ async def stream(data: Turn, request: Request):
     if not question:
         raise HTTPException(422, "Enter a question.")
     local = settings.ai_provider.lower() == "ollama"
-    if not local and not settings.openai_api_key:
+    if google_ai.is_google(data.model):
+        local = False
+    elif not local and not settings.openai_api_key:
         raise HTTPException(400, "Configure the remote API key first.")
     old = get_conversation(data.cid) if data.cid is not None else None
     if data.cid is not None and not old:
@@ -285,16 +291,31 @@ async def stream(data: Turn, request: Request):
                         label += " via SerpApi"
                     if await request.is_disconnected():
                         return
-                    visible = data.visible_search and data.engine == provider and browser_mode(provider)
+                    visible = (
+                        data.visible_search
+                        and data.engine == provider
+                        and browser_mode(provider)
+                    )
                     if visible:
                         label += " (browser)"
-                        yield event(status=f"Searching {label}. Complete verification if asked. Close window to cancel.")
+                        yield event(
+                            status=f"Searching {label}. Complete verification if asked. Close window to cancel."
+                        )
                     else:
                         yield event(status=f"Searching {label}…")
                     try:
                         sources = await asyncio.wait_for(
-                            asyncio.to_thread(search, question[:400], provider, **({"visible": True} if visible else {})),
-                            120 if visible else 35 if provider in ("brave", "duckduckgo") else 7,
+                            asyncio.to_thread(
+                                search,
+                                question[:400],
+                                provider,
+                                **({"visible": True} if visible else {}),
+                            ),
+                            (
+                                120
+                                if visible
+                                else 35 if provider in ("brave", "duckduckgo") else 7
+                            ),
                         )
                     except (asyncio.TimeoutError, httpx.TimeoutException):
                         reason = "timed out"
@@ -345,6 +366,8 @@ async def stream(data: Turn, request: Request):
                 return
             cid = save_turn(data.cid, saved, answer)
             yield event(cid=cid, question=saved)
+        except HTTPException as exc:
+            yield event(error=exc.detail)
         except Exception:
             yield event(
                 error="Reply interrupted. Check the model connection and retry. No incomplete reply was saved."

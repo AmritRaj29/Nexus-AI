@@ -1,10 +1,26 @@
 # NEXUS AI
 
-**A local-first AI workspace for coding and conversation** · [v0.4.1](CHANGELOG.md) · [Builds and Windows downloads](https://github.com/AmritRaj29/Nexus-AI/actions/workflows/checks.yml)
+**A local-first AI workspace for coding and conversation** · [v0.4.2](CHANGELOG.md) · [Builds and Windows downloads](https://github.com/AmritRaj29/Nexus-AI/actions/workflows/checks.yml)
 
 NEXUS runs a chat interface on your computer. Choose an installed Ollama model, ask a coding question, copy a highlighted snippet, and reopen the conversation later. The default setup uses Qwen 2.5 3B and needs no paid API key.
 
 ![NEXUS workspace showing chat, model selection and the plugin sidebar](docs/workspace.png)
+
+## Build a website from a brief
+
+Open **Coding Agent → Build website**. Describe the audience, purpose, tone, sections and any facts you want included. For example, try “Build a midnight-blue practice site for Java beginners with a learning path and a short FAQ.” Choose **Generate website**, then ask for a specific change with **Revise design**. Compare the previous version, download the HTML or add it as a new file and save the project. Draft history lasts only in the current session.
+
+The selected model plans the copy, hierarchy, type, colors, artwork and section layouts. A responsive renderer assembles a standalone static page from those choices. It escapes generated text and keeps scripts out. Check the copy before publishing. Forms, payments and server logic need separate implementation.
+
+When a supported browser is available, NEXUS inspects the layout at 360, 685 and 1366 pixels, retries with tighter spacing if needed and reports remaining issues. Links work in the exported page. See [live Qwen checks](https://github.com/AmritRaj29/Nexus-AI/actions/workflows/sites.yml).
+
+## Optional Gemini and video
+
+1. Run START-NEXUS.cmd once to install dependencies. Run SETUP-GEMINI.cmd and paste your own [Google AI Studio key](https://aistudio.google.com/apikey) into the hidden local prompt. Restart NEXUS. The key is stored in plaintext in backend/.env. Keep it private. Enter REMOVE in the setup tool to disconnect and restart.
+2. Choose a Google model in **Model hub** to use Gemini for chat, suggested edits and websites. Google receives your request and relevant context, which can include conversation history, memory, document excerpts, code and prior designs. Model access and [charges](https://ai.google.dev/gemini-api/docs/pricing) depend on your account. An invalid site plan may trigger one more model call. Image analysis still uses local Ollama.
+3. **Video studio** uses Gemini Omni Flash independently of the chat model. It requires paid API access. Choose portrait or landscape, set 3–15 seconds and confirm each paid request. Download the MP4 before refreshing. Closing the tab does not guarantee cancellation. If a request fails, check usage before retrying. NEXUS never automatically retries a video.
+
+Google integration tests use simulated responses. The local website workflow runs against Ollama. No shared key or model weights are bundled.
 
 ## Coding Agent · v0.4
 

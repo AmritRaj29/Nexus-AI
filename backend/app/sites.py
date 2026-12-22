@@ -7,6 +7,7 @@ import re
 import sys
 from typing import Literal
 import httpx
+from app.providers import google_ai
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from app.config import settings
@@ -69,7 +70,11 @@ async def plan(brief):
     guide = GUIDE + "\nOutput schema:\n" + json.dumps(SCHEMA, separators=(",", ":"))
     for attempt in range(2):
         try:
-            if local:
+            if google_ai.is_google(brief.model):
+                raw = await google_ai.reply(
+                    [{"role": "user", "content": prompt}], guide, brief.model
+                )
+            elif local:
                 async with httpx.AsyncClient(trust_env=False, timeout=300) as client:
                     response = await client.post(
                         settings.ollama_base_url.rstrip("/") + "/api/chat",

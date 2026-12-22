@@ -1,8 +1,10 @@
+import Video from "./Video";
 import Studio from "./Studio";
 import ResultImport from "./ResultImport";
 import Answer from "./Answer";
 import { useEffect, useState, useRef } from "react";
 import {
+  Film,
   ArrowUp,
   Brain,
   Calculator,
@@ -40,6 +42,7 @@ import {
 const modes = {
   chat: "AI Chat",
   studio: "Coding Agent",
+  video: "Video studio",
   agents: "Agents",
   memory: "Memory",
   models: "Model hub",
@@ -49,6 +52,7 @@ const modes = {
 const nav = {
   chat: MessageSquare,
   studio: Code2,
+  video: Film,
   agents: Workflow,
   memory: Brain,
   models: Settings2,
@@ -124,7 +128,21 @@ export default function App() {
   const [retry, recheck] = useState(0);
   const [loadingModels, setLoadingModels] = useState(true);
   const generation = useRef(0);
-  const needVision = (isImage || page === "models") && provider === "ollama";
+  const google = model.startsWith("Google · ");
+  const effective = google ? "Google" : provider;
+  function pick(id) {
+    if (
+      id.startsWith("Google · ") &&
+      id !== model &&
+      !confirm(
+        "Use Google for chat, coding and website generation? Prompts, conversation context, memory and relevant file contents may be sent to Google. API charges may apply.",
+      )
+    )
+      return false;
+    setModel(id);
+    return true;
+  }
+  const needVision = (isImage || page === "models") && effective === "ollama";
   useEffect(() => {
     if (!needVision || !model || pull.current) {
       setChecking(false);
@@ -264,7 +282,7 @@ export default function App() {
     </div>
   );
   const blocked =
-    isImage && (provider !== "ollama" || !vision || checking || !!progress);
+    isImage && (effective !== "ollama" || !vision || checking || !!progress);
   const [routes, setRoutes] = useState({});
   async function discover() {
     const id = ++generation.current;
@@ -285,8 +303,10 @@ export default function App() {
       setModel(
         (current) =>
           m.models.find((x) => x.id === current)?.id ||
-          m.models.find((x) => x.id === m.default)?.id ||
-          m.models[0]?.id ||
+          m.models.find(
+            (x) => x.id === m.default && !x.id.startsWith("Google · "),
+          )?.id ||
+          m.models.find((x) => !x.id.startsWith("Google · "))?.id ||
           "",
       );
       if (!m.models.length)
@@ -533,9 +553,9 @@ export default function App() {
           <div className="profile">
             <div className="avatar">N</div>
             <div>
-              <b>NEXUS AI · 0.4.1</b>
+              <b>NEXUS AI · 0.4.2</b>
               <small>
-                {provider === "ollama" ? "Ollama" : provider} · SQLite history
+                {effective === "ollama" ? "Ollama" : effective} · SQLite history
               </small>
             </div>
           </div>
@@ -566,7 +586,11 @@ export default function App() {
             </button>
           </div>
         )}
-        <Studio model={model} provider={provider} active={page === "studio"} />
+        <Video
+          active={page === "video"}
+          configured={routes.gemini_configured}
+        />
+        <Studio model={model} provider={effective} active={page === "studio"} />
         {page === "chat" ? (
           <section
             className={"chat-area " + (!messages.length ? "welcome" : "")}
@@ -659,7 +683,7 @@ export default function App() {
                 )}
                 {isImage &&
                   !busy &&
-                  (provider === "ollama" ? (
+                  (effective === "ollama" ? (
                     visionControls
                   ) : (
                     <small>Switch to local Ollama to analyze images.</small>
@@ -801,8 +825,9 @@ export default function App() {
                       aria-label="Choose model"
                       disabled={busy}
                       value={model}
-                      onChange={(e) => setModel(e.target.value)}
+                      onChange={(e) => pick(e.target.value)}
                     >
+                      {!model && <option value="">Choose model</option>}
                       {models.map((m) => (
                         <option key={m.id}>{m.id}</option>
                       ))}
@@ -832,7 +857,7 @@ export default function App() {
                 </div>
               </form>
               <div className="composer-hint">
-                {provider !== "ollama"
+                {effective !== "ollama"
                   ? "Remote mode sends prompts, memory and document excerpts to the provider."
                   : file
                     ? "One turn only · first 5,000 text characters or one vision image"
@@ -840,9 +865,7 @@ export default function App() {
               </div>
             </div>
           </section>
-        ) : page === "studio" ? (
-          null
-        ) : (
+        ) : page === "studio" || page === "video" ? null : (
           <section className="panel-page">
             <div className="page-heading">
               <div className="eyebrow">NEXUS WORKSPACE</div>
@@ -946,7 +969,12 @@ export default function App() {
             )}
             {page === "models" && (
               <div className="tool-card">
-                {provider && <p>Provider · {provider}</p>}
+                {provider && <p>Provider · {effective}</p>}
+                <p>
+                  {routes.gemini_configured
+                    ? "Google API key configured. Access depends on your account. Helium for everyday tasks, Neon for speed and Carbon for complex code."
+                    : "Optional cloud models · Run SETUP-GEMINI.cmd and restart to add Google Gemini. Google may charge for requests."}
+                </p>
                 {loadingModels && <p role="status">Loading models…</p>}
                 {modelError && <p role="alert">{modelError}</p>}
                 {models.map((m) => (
@@ -954,8 +982,7 @@ export default function App() {
                     key={m.id}
                     className="chip"
                     onClick={() => {
-                      setModel(m.id);
-                      show("chat");
+                      if (pick(m.id)) show("chat");
                     }}
                   >
                     {m.id} {model === m.id && <Check size={16} />}
@@ -968,7 +995,7 @@ export default function App() {
                 >
                   <RefreshCw size={14} /> Refresh models
                 </button>
-                {provider === "ollama" && (
+                {provider === "ollama" && !google && (
                   <>
                     <p>
                       Optional downloads in PowerShell. Refresh models after
@@ -979,7 +1006,7 @@ export default function App() {
                       Images automatically use an installed local vision model.
                       Your text model stays selected.
                     </p>
-                    {model && visionControls}
+                    {model && !google && visionControls}
                   </>
                 )}
               </div>

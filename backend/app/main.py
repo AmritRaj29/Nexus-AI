@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 import httpx
+from app.providers import google_ai
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -15,7 +16,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="NEXUS AI API", version="0.4.1", lifespan=lifespan)
+app = FastAPI(title="NEXUS AI API", version="0.4.2", lifespan=lifespan)
 origins = [x.strip() for x in settings.cors_origins.split(",") if x.strip()]
 app.add_middleware(
     CORSMiddleware,
@@ -43,11 +44,12 @@ class PluginRun(BaseModel):
 @app.get("/api/health")
 async def health():
     result = {
+        "gemini_configured": bool(settings.gemini_api_key),
         "search_proxy": bool(settings.nexus_serpapi_key),
         "brave_direct": bool(settings.brave_api_key),
         "status": "ok",
         "app": "NEXUS AI",
-        "version": "0.4.1",
+        "version": "0.4.2",
         "provider": settings.ai_provider,
     }
     if settings.ai_provider.lower() == "ollama":
@@ -64,20 +66,29 @@ async def health():
 
 @app.get("/api/models")
 async def models():
+    extra = [{"id": name} for name in google_ai.TEXT] if settings.gemini_api_key else []
     if settings.ai_provider.lower() == "ollama":
         try:
             found = await get_provider("ollama").list_models()
             return {
                 "provider": "ollama",
                 "default": settings.ollama_model,
-                "models": [{"id": m.get("name"), "size": m.get("size")} for m in found],
+                "models": [
+                    {"id": m.get("name"), "size": m.get("size")}
+                    for m in found
+                    if not google_ai.is_google(m.get("name"))
+                ]
+                + extra,
             }
         except httpx.HTTPError:
             raise HTTPException(
                 status_code=503,
                 detail="Ollama is not running. Start Ollama and download a model.",
             )
-    return {"provider": settings.ai_provider, "models": [{"id": settings.openai_model}]}
+    return {
+        "provider": settings.ai_provider,
+        "models": [{"id": settings.openai_model}] + extra,
+    }
 
 
 @app.post("/api/chat")
@@ -107,15 +118,19 @@ async def chat(request: ChatRequest):
                 "Example: Pehle hum array ko traverse karenge aur har number ko check karenge. "
                 "Keep the programming syntax intact."
             )
-        answer = await get_provider().reply(
-            request.messages, instructions, request.model
-        )
+        answer = await (
+            google_ai.reply
+            if google_ai.is_google(request.model)
+            else get_provider().reply
+        )(request.messages, instructions, request.model)
         if not isinstance(answer, str) or not answer.strip():
             raise HTTPException(502, "Empty model response. Try again.")
         conversation_id = save_turn(conversation_id, user_message, answer)
         return {
             "reply": answer,
-            "provider": settings.ai_provider,
+            "provider": (
+                "google" if google_ai.is_google(request.model) else settings.ai_provider
+            ),
             "model": request.model,
             "conversation_id": conversation_id,
         }
@@ -175,6 +190,7 @@ from app.studio import router as studio_router
 from app.sites import router as site_router
 
 app.include_router(site_router)
+app.include_router(google_ai.router)
 
 app.include_router(studio_router)
 

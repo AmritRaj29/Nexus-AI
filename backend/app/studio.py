@@ -6,6 +6,7 @@ import json
 import re
 from io import BytesIO
 from zipfile import ZIP_DEFLATED, ZipFile
+from app.providers import google_ai
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, Field, field_validator
 from app.database import connect
@@ -114,10 +115,14 @@ async def propose(data: Proposal):
     )
     try:
         result = (
-            await get_provider().reply(
-                [{"role": "user", "content": prompt}], system, data.model
-            )
+            await (
+                google_ai.reply
+                if google_ai.is_google(data.model)
+                else get_provider().reply
+            )([{"role": "user", "content": prompt}], system, data.model)
         ).strip()
+    except HTTPException:
+        raise
     except Exception:
         raise HTTPException(
             502, "Could not reach the selected model. Your file is unchanged."
@@ -129,9 +134,11 @@ async def propose(data: Proposal):
         raise HTTPException(422, "Incomplete response. Ask for a smaller edit.")
     if result.strip() == data.content.strip():
         raise HTTPException(422, "The model proposed no changes.")
-    if data.path.lower().endswith((".html", ".htm")) and re.search(
-        r"<html\b", result, re.I
-    ) and not re.search(r"</html\s*>", result, re.I):
+    if (
+        data.path.lower().endswith((".html", ".htm"))
+        and re.search(r"<html\b", result, re.I)
+        and not re.search(r"</html\s*>", result, re.I)
+    ):
         raise HTTPException(422, "Incomplete HTML document. Try a shorter request.")
     if data.path.lower().endswith(".py"):
         try:

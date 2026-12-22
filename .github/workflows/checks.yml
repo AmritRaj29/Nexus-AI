@@ -26,6 +26,8 @@ jobs:
             START-NEXUS.cmd
             CHECK-SEARCH.cmd
             SETUP-SEARCH.cmd
+            SETUP-GEMINI.cmd
+            backend/configure_gemini.py
             backend/configure_search.py
             backend/check_provider.py
             launch.py
