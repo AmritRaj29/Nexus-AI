@@ -16,6 +16,7 @@ client = TestClient(app)
 url = "/api/directory"
 start = time.monotonic()
 with store() as run:
+    run("SET LOCAL statement_timeout = 180000")  # Bulk seed only
     run("""INSERT INTO nexus_people(name,email,status)
     SELECT 'Demo '||n, 'demo'||n||'@example.invalid', CASE WHEN mod(n,10)=0 THEN 'suspended' ELSE 'active' END
     FROM generate_series(1,2000000) AS n""")

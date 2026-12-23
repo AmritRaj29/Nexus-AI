@@ -76,7 +76,9 @@ def store():
                     ready.add(key)
 
             def run(sql, args=()):
-                return db.execute(sql.replace("?", "%s") if pg else sql, args or None if pg else args)
+                return db.execute(
+                    sql.replace("?", "%s") if pg else sql, args or None if pg else args
+                )
 
             yield run
     except HTTPException:

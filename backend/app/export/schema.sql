@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS records (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ page INTEGER NOT NULL,
+ body TEXT NOT NULL CHECK(json_valid(body))
+);
+CREATE INDEX IF NOT EXISTS records_page ON records(page,id);
