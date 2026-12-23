@@ -62,12 +62,12 @@ async def write(task, previous, feedback):
                         {
                             "role": "system",
                             "content": GUIDE
-                            + " Return JSON with string keys html, css, js. Keep the full result under 2200 tokens.",
+                            + " Return JSON with string keys html, css, js. html contains the complete body markup. Do not put markdown fences inside the values. Keep the full result under 2200 tokens.",
                         }
                     ]
                     + messages,
                     "options": {
-                        "temperature": 0.3,
+                        "temperature": 0.15,
                         "num_ctx": 8192,
                         "num_predict": 3600,
                     },
@@ -97,8 +97,11 @@ async def write(task, previous, feedback):
 
 
 def package(source):
-    if not re.search(r"</html\s*>\s*$", source.html, re.I) or any(
-        "\x00" in x for x in source.model_dump().values()
+    # Small models sometimes emit complete body fragments. lxml supplies the wrappers.
+    if (
+        not source.html.endswith(">")
+        or not re.search(r"<(?:h1|main|body)\b", source.html, re.I)
+        or any("\x00" in x for x in source.model_dump().values())
     ):
         raise ValueError("Finish the HTML document with </html> and return all files.")
     doc = html.document_fromstring(source.html)

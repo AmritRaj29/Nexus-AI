@@ -5,6 +5,8 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    env:
+      NEXUS_REVIEW_BROWSER: bundled
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -14,6 +16,7 @@ jobs:
         with:
           node-version: '22'
       - run: python -m pip install -r backend/requirements.txt
+      - run: python -m playwright install chromium --only-shell
       - run: python -m unittest discover -s tests -v
         working-directory: backend
       - run: python backend/browser_smoke.py

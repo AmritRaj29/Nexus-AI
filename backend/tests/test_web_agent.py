@@ -106,3 +106,12 @@ class AgentTests(WorkspaceFixture):
         problems = " ".join(audit(package(s)[1])["issues"])
         for expected in ["broken", "overflow", "contrast", "no button"]:
             self.assertIn(expected, problems)
+
+    def test_body_fragment_is_packaged(self):
+        site = sample()
+        site.html = "<main><h1>Tempo</h1><button>Add</button></main>"
+        files, _ = package(site)
+        self.assertTrue(files["index.html"].endswith("</html>"))
+        site.html = "<main><h1>Partial"
+        with self.assertRaises(ValueError):
+            package(site)

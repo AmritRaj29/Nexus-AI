@@ -63,6 +63,8 @@ def inspect(document):
                 + [{}]
             )
         )
+        if os.getenv("NEXUS_REVIEW_BROWSER") == "bundled":
+            choices = [{}]
         for opt in choices:
             try:
                 browser = pw.chromium.launch(
