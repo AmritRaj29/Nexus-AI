@@ -235,3 +235,13 @@ class AgentTests(WorkspaceFixture):
             ).json()
         self.assertEqual(d["files"]["style.css"], site.css)
         self.assertEqual(d["issues"], ["low contrast"])
+
+    def test_missing_heading_uses_explicit_project_name(self):
+        site = sample()
+        site.html = "<main><button>Open</button></main>"
+        files, preview = package(
+            site, "Make a dashboard called River View. Keep it simple."
+        )
+        for markup in (files["index.html"], preview):
+            self.assertIn("<h1>River View</h1>", markup)
+        self.assertNotIn("<h1>", package(site, "Make a dashboard")[1])

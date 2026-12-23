@@ -100,7 +100,7 @@ async def write(task, previous, feedback):
     )
 
 
-def package(source):
+def package(source, brief=""):
     # Small models sometimes emit complete body fragments. lxml supplies the wrappers.
     if (
         not source.html.endswith(">")
@@ -196,12 +196,21 @@ def package(source):
         titles = doc.xpath("//head/title/text()")
         title = titles[0].strip() if titles else ""
         candidates = body.xpath(".//h2[normalize-space()] | .//h3[normalize-space()]")
+        named = re.search(
+            r"""(?i:\b(?:named|called|titled))\s+["“']?([A-Z][\w-]*(?: [A-Z][\w-]*){0,5})(?=["”'.,!?\n]|$)""",
+            brief,
+        )
+        if not title and named:
+            title = named[1]
+            etree.SubElement(head, "title").text = title
         if title:
             matching = body.xpath(
                 ".//*[self::div or self::p or self::span][not(*) and normalize-space()=$title and not(ancestor::button or ancestor::a)]",
                 title=title,
             )
-            if matching:
+            if body.xpath(".//h1[not(node())]"):
+                body.xpath(".//h1[not(node())]")[0].text = title
+            elif matching:
                 matching[0].tag = "h1"
             else:
                 heading = etree.Element("h1")
@@ -264,14 +273,14 @@ def audit(document):
         )
 
 
-async def inspect_and_repair(result, files, document, repair):
+async def inspect_and_repair(result, files, document, repair, brief=""):
     review = await asyncio.to_thread(audit, document)
     rules = review.pop("contrast", [])
     if repair and rules:
         css = result.css + "\n/* Measured text contrast */\n" + "\n".join(rules)
         if len(css) <= 50000:
             corrected = result.model_copy(update={"css": css})
-            bundle, preview = package(corrected)
+            bundle, preview = package(corrected, brief)
             checked = await asyncio.to_thread(audit, preview)
             checked.pop("contrast", None)
             if (
@@ -314,14 +323,14 @@ async def generate(task: Task, request: Request):
                 502, "Generation failed. Check the selected model and connection."
             ) from None
         try:
-            files, document = package(result)
+            files, document = package(result, task.task)
         except (ValueError, etree.Error, UnicodeError) as exc:
             feedback = [str(exc)[:160]]
             continue
         if await request.is_disconnected():
             raise HTTPException(408, "Generation cancelled.")
         files, document, review, result = await inspect_and_repair(
-            result, files, document, task.repair
+            result, files, document, task.repair, task.task
         )
         feedback = review["issues"]
         if not best or (
