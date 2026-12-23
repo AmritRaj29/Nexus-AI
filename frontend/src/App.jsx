@@ -1,3 +1,5 @@
+import Apps from "./Apps";
+import { Layers } from "lucide-react";
 import Directory from "./Directory";
 import { Database } from "lucide-react";
 import Video from "./Video";
@@ -44,6 +46,7 @@ import {
 const modes = {
   chat: "AI Chat",
   studio: "Coding Agent",
+  apps: "Full-stack apps",
   directory: "User database",
   video: "Video studio",
   agents: "Agents",
@@ -55,6 +58,7 @@ const modes = {
 const nav = {
   chat: MessageSquare,
   studio: Code2,
+  apps: Layers,
   directory: Database,
   video: Film,
   agents: Workflow,
@@ -876,6 +880,7 @@ export default function App() {
               <div className="eyebrow">NEXUS WORKSPACE</div>
               <h1>{modes[page]}</h1>
             </div>
+            {page === "apps" && <Apps model={model} />}
             {page === "directory" && <Directory />}
             {page === "agents" && (
               <>

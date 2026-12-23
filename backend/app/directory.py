@@ -110,14 +110,20 @@ class Person(BaseModel):
         return v.lower()
 
 
+class Search(BaseModel):
+    email: str = Field("", max_length=254)
+
+
 @router.get("")
+@router.post("/search")
 def people(
+    search: Search | None = None,
     before: int = Query(9223372036854775807, gt=0, le=9223372036854775807),
-    email: str = Query("", max_length=254),
     status: Literal["active", "suspended", "all"] = "all",
 ):
     sql = "SELECT * FROM nexus_people WHERE id < ?"
     args = [before]
+    email = search.email if search else ""
     if email.strip():
         sql += " AND email=?"
         args.append(email.strip().lower())

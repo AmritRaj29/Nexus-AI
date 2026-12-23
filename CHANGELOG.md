@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0
+- Manage profiles locally using SQLite or pooled PostgreSQL with revision checks, indexed filtering and cursor pagination.
+- Add a disposable PostgreSQL test with two million synthetic profiles and concurrent API lookups.
+- Plan and export multi-view CRUD applications with a standalone Python server and SQLite database. Save multiple drafts, edit source files and check them before export.
+
 ## 0.5.2
 - Test reachable controls before off-screen elements and report exactly which control responded at each viewport.
 - Recheck delayed state changes. Repair low contrast on ZIP imports locally and verify results before applying.

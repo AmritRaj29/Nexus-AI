@@ -1,16 +1,92 @@
-*{box-sizing:border-box}
-body{margin:auto;padding:4vw;max-width:1200px;background:#101219;color:#fafafd;font:16px/1.5 system-ui;overflow-wrap:anywhere}
-header,nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
-header{padding-bottom:25px;border-bottom:1px solid #404350}
-main{margin-top:6vh}
-p{color:#bdc4d7}
-h1{font-size:clamp(34px,5vw,62px);margin:0 0 26px;letter-spacing:-.04em}
-section{display:grid;grid-template-columns:1fr 2fr;gap:30px;align-items:start}
-section>*{min-width:0}
-a,button{font:inherit;color:inherit;background:transparent;text-decoration:none;padding:9px 14px;border-radius:9px;border:1px solid #45485b;cursor:pointer}
-a[aria-current],button[type=submit]{background:var(--accent);color:#090a12;font-weight:bold}
-article,form{background:#1a1d28;border:1px solid #313645;padding:22px;border-radius:16px;margin-bottom:14px}
-input{width:100%;display:block;color:inherit;font:inherit;background:#11131c;border:1px solid #45485b;border-radius:8px;padding:10px;margin:6px 0 14px}
-button{margin:4px}
-button:hover,a:hover{border-color:var(--accent)}
-@media(max-width:720px){section{grid-template-columns:1fr}}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: auto;
+  padding: 4vw;
+  max-width: 1200px;
+  background: #101219;
+  color: #fafafd;
+  font: 16px/1.5 system-ui;
+  overflow-wrap: anywhere;
+}
+header,
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+header {
+  padding-bottom: 25px;
+  border-bottom: 1px solid #404350;
+}
+main {
+  margin-top: 6vh;
+}
+p {
+  color: #bdc4d7;
+}
+h1 {
+  font-size: clamp(34px, 5vw, 62px);
+  margin: 0 0 26px;
+  letter-spacing: -0.04em;
+}
+section {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 30px;
+  align-items: start;
+}
+section > * {
+  min-width: 0;
+}
+a,
+button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  text-decoration: none;
+  padding: 9px 14px;
+  border-radius: 9px;
+  border: 1px solid #45485b;
+  cursor: pointer;
+}
+a[aria-current],
+button[type="submit"] {
+  background: var(--accent);
+  color: #090a12;
+  font-weight: bold;
+}
+article,
+form {
+  background: #1a1d28;
+  border: 1px solid #313645;
+  padding: 22px;
+  border-radius: 16px;
+  margin-bottom: 14px;
+}
+input {
+  width: 100%;
+  display: block;
+  color: inherit;
+  font: inherit;
+  background: #11131c;
+  border: 1px solid #45485b;
+  border-radius: 8px;
+  padding: 10px;
+  margin: 6px 0 14px;
+}
+button {
+  margin: 4px;
+}
+button:hover,
+a:hover {
+  border-color: var(--accent);
+}
+@media (max-width: 720px) {
+  section {
+    grid-template-columns: 1fr;
+  }
+}

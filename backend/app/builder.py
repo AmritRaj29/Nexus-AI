@@ -1,4 +1,4 @@
-import ast, json, sqlite3, io, zipfile, re
+import ast, json, io, zipfile
 from pathlib import Path
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Response

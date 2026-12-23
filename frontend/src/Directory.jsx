@@ -19,11 +19,15 @@ export default function Directory() {
     try {
       const data = await request(
         path +
-          "?" +
+          "/search?" +
           new URLSearchParams({
-            ...criteria,
+            status: criteria.status || "all",
             ...(stack.length ? { before: stack.at(-1) } : {}),
           }),
+        {
+          method: "POST",
+          body: JSON.stringify({ email: criteria.email || "" }),
+        },
       );
       if (id !== seq.current) return;
       setPage(data);

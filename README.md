@@ -1,10 +1,27 @@
 # NEXUS AI
 
-**A local-first AI workspace for coding and conversation** · [v0.5.2](CHANGELOG.md) · [Builds and Windows downloads](https://github.com/AmritRaj29/Nexus-AI/actions/workflows/checks.yml)
+**A local-first AI workspace for coding and conversation** · [v0.6.0](CHANGELOG.md) · [Builds and Windows downloads](https://github.com/AmritRaj29/Nexus-AI/actions/workflows/checks.yml)
 
 NEXUS runs a chat interface on your computer. Choose an installed Ollama model, ask a coding question, copy a highlighted snippet, and reopen the conversation later. The default setup uses Qwen 2.5 3B and needs no paid API key.
 
 ![NEXUS workspace showing chat, model selection and the plugin sidebar](docs/workspace.png)
+
+## User database · v0.6.0
+
+Open **User database → Add user** to manage profiles by name, unique normalized email and active/suspended status. Search by exact email, filter by status and browse in batches of 30 using indexed cursors. Edit checks the revision to prevent overwriting newer changes. Delete permanently removes a directory row. Status is a directory label only. This local operator tool has no public registration, password storage, login enforcement or tenant isolation. Keep it on loopback. Use synthetic data for demos.
+
+- **SQLite** starts automatically in nexus.db. Exit NEXUS before backing up this file.
+- **PostgreSQL 16** is optional. On Windows start Docker Desktop in Linux container mode, stop NEXUS, run SETUP-DATABASE.cmd, confirm and restart START-NEXUS.cmd. Check for PostgreSQL above the counters. Setup creates a local Docker container named nexus-directory, port 55432 on loopback and volume nexus-people. Keep Docker running. The local setup uses a database admin credential for development. Back up the volume separately. Keep backend/.env private.
+- **Separate stores**. Switch before entering profiles. Changing engines does not copy data. Chats and saved projects always remain in SQLite. To go back, remove only the NEXUS_DATABASE_URL line in backend/.env and restart. A configured unavailable database reports an error. No automatic fallback.
+- For an existing PostgreSQL instance, install backend/requirements-postgres.txt in the backend virtual environment and set NEXUS_DATABASE_URL in backend/.env to the connection URI for a dedicated database with table creation privileges. Use a dedicated restricted account. Never commit credentials.
+
+[Scale test](backend/scale_check.py) runs against a disposable PostgreSQL service on GitHub Actions. It inserts 2,000,000 synthetic profiles, verifies totals, lookup, filtered pagination, duplicate rejection, updates, revision conflicts and deletion. The worker test exercises in-process API calls. These tests do not establish capacity for concurrent signed-in users. Public deployment needs authentication, permissions, operational backups, privacy controls and realistic load testing.
+
+## Full-stack apps
+
+Open **Full-stack apps** and edit the example plan offline, or describe an app and choose **Generate plan**. Try “Plan a library tracker with books, readers and loans.” The selected model receives the brief. Remote usage may cost credits. Check the JSON, then choose **Build full-stack app**. The generator uses a shared CRUD implementation with up to eight named views and text, numeric or date fields.
+
+Edit the source, **Check files**, then **Save project** or **Save a copy** before leaving. Checks cover the plan, Python syntax, required markup references and unchanged schema. They do not execute your edits. **Export app ZIP** includes the frontend, localhost Python server, schema and launcher. Extract into a fresh directory, review the code, then run START.cmd or python server.py with Python 3.12. Each export stores its own data.db locally. Do not change page or field order over an existing database. Exported apps are small single-operator tools, separate from the PostgreSQL directory.
 
 ## Interactive websites · v0.5.2
 

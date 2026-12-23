@@ -24,9 +24,9 @@ with store() as run:
 assert client.get(url + "/counts").json() == dict(active=1800000, suspended=200000)
 print("SCALE seeded and counted 2000000 in", round(time.monotonic() - start, 2), "s")
 start = time.monotonic()
-person = client.get(url, params=dict(email="Demo1234567@example.invalid")).json()[
-    "items"
-][0]
+person = client.post(
+    url + "/search", json=dict(email="Demo1234567@example.invalid")
+).json()["items"][0]
 assert person["id"] == 1234567
 print("SCALE single lookup ms", round(1000 * (time.monotonic() - start), 2))
 assert (
@@ -40,3 +40,21 @@ assert client.delete(path + "1").status_code == 409
 assert client.delete(path + "2").status_code == 200
 assert client.get(url + "/counts").json() == dict(active=1799999, suspended=200000)
 print("SCALE pagination, uniqueness, update, stale write protection and delete passed")
+
+from concurrent.futures import ThreadPoolExecutor
+
+
+def lookup(i):
+    uid = i * 997 + 1
+    result = client.post(url + "/search", json={"email": f"demo{uid}@example.invalid"})
+    assert result.status_code == 200 and result.json()["items"][0]["id"] == uid
+
+
+start = time.monotonic()
+with ThreadPoolExecutor(max_workers=16) as workers:
+    list(workers.map(lookup, range(256)))
+print(
+    "SCALE 256 API lookups with 16 workers passed in",
+    round(time.monotonic() - start, 2),
+    "s",
+)
