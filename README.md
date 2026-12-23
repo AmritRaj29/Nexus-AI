@@ -1,12 +1,14 @@
 # NEXUS AI
 
-**A local-first AI workspace for coding and conversation** · [v0.5.0](CHANGELOG.md) · [Builds and Windows downloads](https://github.com/AmritRaj29/Nexus-AI/actions/workflows/checks.yml)
+**A local-first AI workspace for coding and conversation** · [v0.5.1](CHANGELOG.md) · [Builds and Windows downloads](https://github.com/AmritRaj29/Nexus-AI/actions/workflows/checks.yml)
 
 NEXUS runs a chat interface on your computer. Choose an installed Ollama model, ask a coding question, copy a highlighted snippet, and reopen the conversation later. The default setup uses Qwen 2.5 3B and needs no paid API key.
 
 ![NEXUS workspace showing chat, model selection and the plugin sidebar](docs/workspace.png)
 
-## Interactive websites · v0.5.0
+## Interactive websites · v0.5.1
+
+For Windows review failures, run SETUP-REVIEW.cmd to install the matching Playwright Chromium headless shell. In Build website, choose **Open website ZIP** to check a trusted export locally or **Recheck locally** to retry the current draft. Both run generated JavaScript in an isolated frame without sending the site to a model.
 
 Open **Coding Agent → Build website**. Try “Design an interactive Java practice dashboard in ink and amber. Let me filter questions by topic, reveal hints and track solved questions in memory. Include keyboard focus and smooth motion.”
 

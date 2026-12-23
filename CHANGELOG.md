@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+- Review existing website ZIPs locally without a model call. Retry with another browser after a crash.
+- Separate unavailable reviews from completed button checks. Add a Windows Chromium setup script.
+
 ## 0.5.0
 - Generate HTML, CSS and JavaScript directly from a brief with optional model-guided repair.
 - Review browser screenshots, layout issues, runtime errors and basic interaction checks.

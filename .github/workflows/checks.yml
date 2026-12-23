@@ -30,6 +30,7 @@ jobs:
             CHECK-SEARCH.cmd
             SETUP-SEARCH.cmd
             SETUP-GEMINI.cmd
+            SETUP-REVIEW.cmd
             backend/configure_gemini.py
             backend/configure_search.py
             backend/check_provider.py
@@ -39,3 +40,14 @@ jobs:
             backend/requirements.txt
             frontend/dist/
             README.md
+  windows-review:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r backend/requirements.txt
+      - run: python -m playwright install chromium --only-shell
+      - run: python -m unittest discover -s tests -p test_web_agent.py -v
+        working-directory: backend

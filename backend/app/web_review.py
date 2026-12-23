@@ -50,9 +50,6 @@ STATE = """()=>[document.body.innerHTML.slice(0,100000),scrollY,location.hash,[.
 
 
 def inspect(document):
-    issues, images, widths = [], [], []
-    clicks = 0
-    colors = {}
     with sync_playwright() as pw:
         exe = os.getenv("NEXUS_TEST_CHROMIUM")
         choices = (
@@ -72,81 +69,108 @@ def inspect(document):
         )
         if os.getenv("NEXUS_REVIEW_BROWSER") == "bundled":
             choices = [{}]
+        elif sys.platform == "win32" and not exe:
+            choices = [{}, {"channel": "msedge"}, {"channel": "chrome"}]
+        opened = False
         for opt in choices:
             try:
                 browser = pw.chromium.launch(
-                    **opt, timeout=12000, chromium_sandbox=sys.platform == "win32"
+                    **opt, timeout=8000, chromium_sandbox=sys.platform == "win32"
                 )
-                break
-            except Error:
-                if opt == choices[-1]:
-                    raise
-        context = browser.new_context(
-            offline=True,
-            accept_downloads=False,
-            service_workers="block",
-            reduced_motion="reduce",
-        )
-        context.route("**/*", lambda r: r.abort())
-        page = context.new_page()
-        for width in (360, 768, 1366):
-            page.set_viewport_size(dict(width=width, height=800))
-            page.set_default_timeout(4500)
-
-            def on_error(e):
-                if len(issues) < 15:
-                    issues.append(f"{width}px JS: {str(e)[:120]}")
-
-            def on_dialog(dialog):
-                dialog.dismiss()
-
-            page.on("pageerror", on_error)
-            page.on("dialog", on_dialog)
-            try:
-                page.set_content(
-                    '<body style="margin:0"><iframe sandbox="allow-scripts" style="width:100%;height:100vh;border:0;display:block"></iframe></body>'
-                )
-                page.evaluate(
-                    """doc=>new Promise(resolve=>{const f=document.querySelector('iframe');f.onload=()=>resolve(true);f.srcdoc=doc})""",
-                    document,
-                )
-                frame = page.frames[1]
-                page.wait_for_timeout(220)
-                widths.append(width)
-                result = frame.evaluate(AUDIT)
-                issues.extend(f"{width}px {m}" for m in result["issues"])
-                for path, color in result["contrast"]:
-                    if (
-                        color in ("black", "white")
-                        and 0 < len(path) <= 18
-                        and all(type(i) == int and 0 < i < 1000 for i in path)
-                    ):
-                        colors.setdefault(tuple(path), set()).add(color)
-                images.append(
-                    base64.b64encode(page.screenshot(type="jpeg", quality=58)).decode()
-                )
-                changed = False
-                for btn in frame.locator("button:visible:enabled").all()[:3]:
+                opened = True
+                try:
+                    result = measure(browser, document)
+                    result["engine"] = opt.get("channel", "Chromium")
+                    return result
+                finally:
                     try:
-                        btn.scroll_into_view_if_needed(timeout=550)
-                        before = frame.evaluate(STATE)
-                        btn.click(timeout=1200)
-                        page.wait_for_timeout(120)
-                        if frame.evaluate(STATE) != before:
-                            clicks += 1
-                            changed = True
-                            break
+                        browser.close()
                     except Error:
-                        continue
-                if not changed:
-                    issues.append(f"{width}px no button state change detected")
+                        pass
             except Error:
-                issues.append(f"{width}px unable to finish inspection")
-            finally:
-                page.remove_listener("pageerror", on_error)
-                page.remove_listener("dialog", on_dialog)
-                page.set_content("<body></body>")
-        browser.close()
+                continue
+        message = (
+            "Review browser stopped during testing."
+            if opened
+            else "No review browser could start."
+        )
+        return dict(
+            widths=[],
+            clicks=0,
+            images=[],
+            issues=[message + " Run SETUP-REVIEW.cmd, then Recheck locally."],
+        )
+
+
+def measure(browser, document):
+    issues, images, widths = [], [], []
+    clicks = 0
+    colors = {}
+    context = browser.new_context(
+        offline=True,
+        accept_downloads=False,
+        service_workers="block",
+        reduced_motion="reduce",
+    )
+    context.route("**/*", lambda r: r.abort())
+    page = context.new_page()
+    for width in (360, 768, 1366):
+        page.set_viewport_size(dict(width=width, height=800))
+        page.set_default_timeout(4500)
+
+        def on_error(e):
+            if len(issues) < 15:
+                issues.append(f"{width}px JS: {str(e)[:120]}")
+
+        def on_dialog(dialog):
+            dialog.dismiss()
+
+        page.on("pageerror", on_error)
+        page.on("dialog", on_dialog)
+        try:
+            page.set_content(
+                '<body style="margin:0"><iframe sandbox="allow-scripts" style="width:100%;height:100vh;border:0;display:block"></iframe></body>'
+            )
+            page.evaluate(
+                """doc=>new Promise(resolve=>{const f=document.querySelector('iframe');f.onload=()=>resolve(true);f.srcdoc=doc})""",
+                document,
+            )
+            frame = page.frames[1]
+            page.wait_for_timeout(220)
+            widths.append(width)
+            result = frame.evaluate(AUDIT)
+            issues.extend(f"{width}px {m}" for m in result["issues"])
+            for path, color in result["contrast"]:
+                if (
+                    color in ("black", "white")
+                    and 0 < len(path) <= 18
+                    and all(type(i) == int and 0 < i < 1000 for i in path)
+                ):
+                    colors.setdefault(tuple(path), set()).add(color)
+            images.append(
+                base64.b64encode(page.screenshot(type="jpeg", quality=58)).decode()
+            )
+            changed = False
+            for btn in frame.locator("button:visible:enabled").all()[:3]:
+                try:
+                    btn.scroll_into_view_if_needed(timeout=550)
+                    before = frame.evaluate(STATE)
+                    btn.click(timeout=1200)
+                    page.wait_for_timeout(120)
+                    if frame.evaluate(STATE) != before:
+                        clicks += 1
+                        changed = True
+                        break
+                except Error:
+                    continue
+            if not changed:
+                issues.append(f"{width}px no button state change detected")
+        except Error:
+            issues.append(f"{width}px unable to finish inspection")
+        finally:
+            page.remove_listener("pageerror", on_error)
+            page.remove_listener("dialog", on_dialog)
+            page.set_content("<body></body>")
     return dict(
         contrast=[
             "body"
@@ -165,4 +189,6 @@ def inspect(document):
 
 
 if __name__ == "__main__":
-    print(json.dumps(inspect(sys.stdin.buffer.read().decode())))
+    sys.stdout.buffer.write(
+        json.dumps(inspect(sys.stdin.buffer.read().decode())).encode("utf-8")
+    )

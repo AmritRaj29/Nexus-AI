@@ -142,3 +142,54 @@ class AgentTests(WorkspaceFixture):
             self.assertEqual(data["issues"], [])
             self.assertIn("color: black !important", data["files"]["style.css"])
             write.assert_awaited_once()
+
+    def test_zip_recheck_no_model(self):
+        import base64
+
+        site = sample()
+        files, _ = package(site)
+        files["index.html"] = files["index.html"].replace("Birds", "Birds · उड़ान")
+        blob = self.client.post(
+            "/api/studio/export", json={"files": files, "revision": 0}
+        ).content
+        with patch("app.web_agent.write", new=AsyncMock()) as model, patch(
+            "app.web_agent.audit",
+            return_value=dict(widths=[], clicks=0, images=[], issues=["No browser"]),
+        ):
+            result = self.client.post(
+                "/api/studio/review", json={"archive": base64.b64encode(blob).decode()}
+            )
+            self.assertEqual(result.json()["files"], files)
+            self.assertEqual(result.json()["attempts"], 0)
+            model.assert_not_awaited()
+            self.assertEqual(
+                self.client.post(
+                    "/api/studio/review", json={"archive": "broken"}
+                ).status_code,
+                422,
+            )
+
+    def test_no_generation_retry_when_browser_unavailable(self):
+        with patch(
+            "app.web_agent.write", new=AsyncMock(return_value=sample())
+        ) as model, patch(
+            "app.web_agent.audit",
+            return_value=dict(widths=[], clicks=0, images=[], issues=["No browser"]),
+        ):
+            result = self.client.post("/api/studio/generate", json=self.brief)
+            self.assertEqual(result.json()["attempts"], 1)
+            model.assert_awaited_once()
+
+    def test_fallback_after_crash(self):
+        from app import web_review
+        from playwright.sync_api import Error
+
+        with patch.dict(
+            os.environ, {"NEXUS_REVIEW_BROWSER": "", "NEXUS_TEST_CHROMIUM": ""}
+        ), patch.object(web_review, "sync_playwright") as pw, patch.object(
+            web_review, "measure", side_effect=[Error("closed"), {"widths": [360]}]
+        ):
+            self.assertEqual(web_review.inspect("hello")["widths"], [360])
+            self.assertEqual(
+                pw.return_value.__enter__.return_value.chromium.launch.call_count, 2
+            )

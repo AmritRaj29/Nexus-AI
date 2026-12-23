@@ -40,6 +40,49 @@ export default function Interactive({
     [size, resize] = useState(0),
     [file, select] = useState(parts[0]),
     [running, run] = useState(false);
+  const input = useRef(null);
+  const [checking, setChecking] = useState(false);
+  async function recheck(zip) {
+    if (busy) return;
+    if (
+      zip &&
+      !confirm(
+        "Review this trusted website ZIP locally? The browser will test its JavaScript in a sandbox. No files go to a model.",
+      )
+    )
+      return;
+    working(true);
+    setChecking(true);
+    run(false);
+    warn("");
+    const controller = new AbortController();
+    abort.current = controller;
+    try {
+      let payload;
+      if (zip) {
+        if (zip.size > 670000)
+          throw Error("Choose a NEXUS website ZIP under 670 KB.");
+        const bytes = new Uint8Array(await zip.arrayBuffer());
+        let raw = "";
+        for (let i = 0; i < bytes.length; i += 8192)
+          raw += String.fromCharCode(...bytes.subarray(i, i + 8192));
+        payload = { archive: btoa(raw) };
+      } else payload = { source: source(draft.files) };
+      const next = await call("/review", payload, "POST", controller.signal);
+      if (controller.signal.aborted) return;
+      if (zip) show(next);
+      else {
+        setDraft(next);
+        view("Review");
+      }
+    } catch (e) {
+      warn(e.name === "AbortError" ? "Review cancelled." : e.message);
+    } finally {
+      working(false);
+      setChecking(false);
+      abort.current = null;
+    }
+  }
   function close() {
     abort.current?.abort();
     run(false);
@@ -191,7 +234,11 @@ export default function Interactive({
             </small>
             {busy ? (
               <>
-                <p role="status">Writing files and testing the site…</p>
+                <p role="status">
+                  {checking
+                    ? "Testing locally without a model call…"
+                    : "Writing files and testing the site…"}
+                </p>
                 <button onClick={() => abort.current?.abort()}>Cancel</button>
               </>
             ) : (
@@ -204,18 +251,43 @@ export default function Interactive({
                 {draft ? "Revise website" : "Generate website"}
               </button>
             )}
+            <input
+              hidden
+              type="file"
+              accept=".zip"
+              ref={input}
+              onChange={(e) => {
+                const zip = e.target.files?.[0];
+                e.target.value = "";
+                if (zip) recheck(zip);
+              }}
+            />
+            {!draft && (
+              <button disabled={busy} onClick={() => input.current.click()}>
+                Open website ZIP
+              </button>
+            )}
             {error && <p role="alert">{error}</p>}
             {draft && (
               <>
                 <div className="site-audit">
                   <b>
-                    {draft.issues.length
-                      ? "Review needed"
-                      : "Browser checks passed"}
+                    {!draft.widths.length
+                      ? "Review unavailable"
+                      : draft.issues.length
+                        ? "Review needed"
+                        : "Browser checks passed"}
                   </b>
                   <small>
-                    {draft.widths.join(" · ")} px · {draft.clicks}/3 button
-                    checks
+                    {draft.widths.length
+                      ? draft.widths.join(" · ") +
+                        " px · " +
+                        draft.clicks +
+                        "/" +
+                        draft.widths.length +
+                        " button checks"
+                      : "No button checks completed"}
+                    {draft.engine && " · " + draft.engine}
                   </small>
                   {draft.attempts > 1 && (
                     <small>
@@ -229,6 +301,9 @@ export default function Interactive({
                     <small key={x}>{x}</small>
                   ))}
                 </div>
+                <button disabled={busy} onClick={() => recheck(null)}>
+                  Recheck locally
+                </button>
                 <button disabled={busy} onClick={download}>
                   <Download />
                   Download ZIP

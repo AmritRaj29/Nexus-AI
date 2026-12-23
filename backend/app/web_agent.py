@@ -8,6 +8,9 @@ import re
 import subprocess
 import sys
 import os
+from io import BytesIO
+from zipfile import ZipFile, BadZipFile
+import zlib
 from pathlib import Path
 
 import httpx
@@ -239,7 +242,7 @@ def audit(document):
             [sys.executable, str(Path(__file__).with_name("web_review.py"))],
             input=document.encode(),
             capture_output=True,
-            timeout=45,
+            timeout=55,
             check=True,
         )
         return json.loads(proc.stdout)
@@ -255,7 +258,7 @@ def audit(document):
             print(exc.stderr.decode(errors="replace")[-1800:], file=sys.stderr)
         return dict(
             widths=[],
-            issues=["Browser review unavailable. Install Edge or Chrome."],
+            issues=["Review worker failed. Run SETUP-REVIEW.cmd and retry."],
             images=[],
             clicks=0,
         )
@@ -321,10 +324,56 @@ async def generate(task: Task, request: Request):
             best = dict(
                 files=files, document=document, **review, repaired=bool(attempt)
             )
-        if not feedback or "unavailable" in feedback[0]:
+        if not feedback or not review["widths"]:
             break
         previous = result.model_dump()
     if not best:
         raise HTTPException(422, "No complete site produced. " + feedback[0])
     best["attempts"] = attempt + 1
     return best
+
+
+class LocalReview(BaseModel):
+    source: Source | None = None
+    archive: str | None = Field(default=None, max_length=900000)
+
+
+def read_site(encoded):
+    try:
+        with ZipFile(BytesIO(base64.b64decode(encoded, validate=True))) as archive:
+            if sorted(archive.namelist()) != sorted(NAMES):
+                raise ValueError()
+            contents = []
+            for name in NAMES:
+                info = archive.getinfo(name)
+                if info.file_size > 200000 or info.compress_type not in (0, 8):
+                    raise ValueError()
+                with archive.open(name) as handle:
+                    contents.append(handle.read(200001).decode("utf-8-sig"))
+            return Source(html=contents[0], css=contents[1], js=contents[2])
+    except (BadZipFile, ValueError, RuntimeError, OSError, EOFError, zlib.error):
+        raise HTTPException(
+            422,
+            "Choose an unmodified NEXUS website ZIP containing index.html, style.css and app.js.",
+        ) from None
+
+
+@router.post("/review")
+async def review_local(data: LocalReview):
+    if bool(data.source) == bool(data.archive):
+        raise HTTPException(422, "Select one project.")
+    source = data.source or read_site(data.archive)
+    try:
+        _, document = package(source)
+    except (ValueError, etree.Error, UnicodeError):
+        raise HTTPException(
+            422, "Unable to prepare a preview. Check your site files."
+        ) from None
+    review = await asyncio.to_thread(audit, document)
+    review.pop("contrast", None)
+    return dict(
+        files=dict(zip(NAMES, [source.html, source.css, source.js])),
+        document=document,
+        attempts=0,
+        **review,
+    )
