@@ -115,3 +115,15 @@ class AgentTests(WorkspaceFixture):
         site.html = "<main><h1>Partial"
         with self.assertRaises(ValueError):
             package(site)
+
+    def test_missing_heading_uses_authored_title(self):
+        for markup in [
+            "<title>Glacier</title><body><button>Go</button></body>",
+            "<main><h2>Glacier</h2></main>",
+            "<title>Glacier</title><main><div>Glacier</div></main>",
+        ]:
+            site = sample()
+            site.html = markup
+            files, preview = package(site)
+            for content in (files["index.html"], preview):
+                self.assertEqual(content.count("<h1>Glacier</h1>"), 1)

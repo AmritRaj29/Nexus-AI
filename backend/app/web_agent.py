@@ -164,8 +164,47 @@ def package(source):
         )
     link = etree.SubElement(head, "link", rel="stylesheet", href="style.css")
     body = doc.find("body")
+    misplaced = [
+        node
+        for node in head
+        if isinstance(node.tag, str)
+        and node.tag
+        not in (
+            "meta",
+            "title",
+            "link",
+            "style",
+            "base",
+            "script",
+            "noscript",
+            "template",
+        )
+    ]
+    if misplaced:
+        if body is None:
+            body = etree.SubElement(doc, "body")
+        for node in reversed(misplaced):
+            body.insert(0, node)
     if body is None:
         raise ValueError("Include a body.")
+    # Prefer a heading already authored by the model. Never invent new copy.
+    if not body.xpath(".//h1[normalize-space()]"):
+        titles = doc.xpath("//head/title/text()")
+        title = titles[0].strip() if titles else ""
+        candidates = body.xpath(".//h2[normalize-space()] | .//h3[normalize-space()]")
+        if title:
+            matching = body.xpath(
+                ".//*[self::div or self::p or self::span][not(*) and normalize-space()=$title and not(ancestor::button or ancestor::a)]",
+                title=title,
+            )
+            if matching:
+                matching[0].tag = "h1"
+            else:
+                heading = etree.Element("h1")
+                heading.text = title
+                body.insert(0, heading)
+        elif candidates:
+            candidates[0].tag = "h1"
     script = etree.SubElement(body, "script", src="app.js")
 
     def render():
