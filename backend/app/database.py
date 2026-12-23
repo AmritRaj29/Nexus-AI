@@ -1,17 +1,19 @@
 import sqlite3
+from contextlib import closing, contextmanager
 from pathlib import Path
 from app.config import settings
 
 
+@contextmanager
 def connect():
     path = Path(settings.database_path)
     if not path.is_absolute():
         path = Path(__file__).resolve().parents[2] / path
     path.parent.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(path)
-    db.execute("PRAGMA foreign_keys=ON")
-    db.row_factory = sqlite3.Row
-    return db
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("PRAGMA foreign_keys=ON")
+        db.row_factory = sqlite3.Row
+        yield db
 
 
 def init_db():
