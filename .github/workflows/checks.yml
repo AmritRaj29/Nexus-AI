@@ -31,6 +31,9 @@ jobs:
             SETUP-SEARCH.cmd
             SETUP-GEMINI.cmd
             SETUP-REVIEW.cmd
+            SETUP-DATABASE.cmd
+            backend/configure_database.py
+            backend/requirements-postgres.txt
             backend/configure_gemini.py
             backend/configure_search.py
             backend/check_provider.py

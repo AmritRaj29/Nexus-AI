@@ -1,0 +1,116 @@
+.nx,
+.nxbox,
+.nx label {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.nx {
+  font-size: 14px;
+  color: #cac7dd;
+  margin-top: 22px;
+}
+.nxbar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.nxbox,
+.nxstats > div {
+  background: #131520;
+  border: 1px solid #303143;
+  border-radius: 14px;
+  padding: 18px;
+}
+.nx button,
+.nx input,
+.nx select,
+.nx textarea {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid #393850;
+  border-radius: 9px;
+  background: #1c1e2f;
+  color: #f7f6ff;
+  padding: 11px 14px;
+  font: inherit;
+}
+.nx input,
+.nx textarea {
+  background: #0c0d15;
+  flex: 1 1 190px;
+}
+.nx textarea {
+  width: 100%;
+  resize: vertical;
+  line-height: 1.55;
+}
+.nx .source {
+  font: 13px/1.55 monospace;
+  tab-size: 2;
+}
+.nx button:hover {
+  border-color: #af97ff;
+}
+.nx button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.nx .accent {
+  background: #b6a2ff;
+  color: #171128;
+  font-weight: 650;
+}
+.nx .danger,
+.nx [role="alert"] {
+  color: #ffaca6;
+}
+.nxstats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.nxstats b {
+  display: block;
+  color: white;
+  font-size: clamp(18px, 2vw, 27px);
+  margin-top: 9px;
+  overflow-wrap: anywhere;
+}
+.nxrow {
+  padding: 13px 0;
+  border-bottom: 1px solid #292939;
+}
+.nxrow > div {
+  flex: 1;
+  min-width: 120px;
+  overflow-wrap: anywhere;
+}
+.nxrow small {
+  display: block;
+  margin-top: 4px;
+}
+.nx .active {
+  color: #69e1bc;
+}
+.nx p {
+  margin: 0;
+  line-height: 1.6;
+}
+@media (max-width: 600px) {
+  .nxstats {
+    grid-template-columns: 1fr;
+  }
+  .nxstats > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px;
+  }
+  .nxstats b {
+    margin: 0;
+  }
+}

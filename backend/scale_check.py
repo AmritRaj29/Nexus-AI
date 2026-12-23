@@ -17,7 +17,7 @@ url = "/api/directory"
 start = time.monotonic()
 with store() as run:
     run("""INSERT INTO nexus_people(name,email,status)
-    SELECT 'Demo '||n, 'demo'||n||'@example.invalid', CASE WHEN n%10=0 THEN 'suspended' ELSE 'active' END
+    SELECT 'Demo '||n, 'demo'||n||'@example.invalid', CASE WHEN mod(n,10)=0 THEN 'suspended' ELSE 'active' END
     FROM generate_series(1,2000000) AS n""")
     run("ANALYZE nexus_people")
 assert client.get(url + "/counts").json() == dict(active=1800000, suspended=200000)
