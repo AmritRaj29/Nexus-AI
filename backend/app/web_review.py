@@ -9,6 +9,7 @@ from playwright.sync_api import sync_playwright, Error
 
 AUDIT = r"""() => {
  const issues=[], rect=e=>e.getBoundingClientRect(), visible=e=>rect(e).width && rect(e).height && getComputedStyle(e).visibility!=='hidden';
+ const contrast=[];
  const h=document.querySelector('h1');
  if (!h || !visible(h) || !h.textContent.trim()) issues.push("Missing visible h1");
  else if(rect(h).top>innerHeight || rect(h).bottom<0) issues.push("Headline outside initial viewport");
@@ -35,10 +36,15 @@ AUDIT = r"""() => {
      bg=lum(b.backgroundColor);if(bg!==null||b.backgroundColor!=='rgba(0, 0, 0, 0)')break;
    }
    if(bg!==null&&fg!==null&&(Math.max(bg,fg)+.05)/(Math.min(bg,fg)+.05)<(parseFloat(s.fontSize)>=24?3:4.5)){
-     issues.push("Low contrast on "+el.tagName);break
+     issues.push("Low contrast on "+el.tagName);
+     const path=[];
+     for(let n=el;n&&n!==document.body;n=n.parentElement){
+       path.unshift([...n.parentElement.children].indexOf(n)+1);
+     }
+     if(path.length)contrast.push([path,bg>0.17912878475?"black":"white"]);
    }
  }
- return issues;
+ return {issues,contrast};
 }"""
 STATE = """()=>[document.body.innerHTML.slice(0,100000),scrollY,location.hash,[...document.querySelectorAll('input,select,textarea')].map(x=>[x.value,x.checked])]"""
 
@@ -46,6 +52,7 @@ STATE = """()=>[document.body.innerHTML.slice(0,100000),scrollY,location.hash,[.
 def inspect(document):
     issues, images, widths = [], [], []
     clicks = 0
+    colors = {}
     with sync_playwright() as pw:
         exe = os.getenv("NEXUS_TEST_CHROMIUM")
         choices = (
@@ -106,7 +113,15 @@ def inspect(document):
                 frame = page.frames[1]
                 page.wait_for_timeout(220)
                 widths.append(width)
-                issues.extend(f"{width}px {m}" for m in frame.evaluate(AUDIT))
+                result = frame.evaluate(AUDIT)
+                issues.extend(f"{width}px {m}" for m in result["issues"])
+                for path, color in result["contrast"]:
+                    if (
+                        color in ("black", "white")
+                        and 0 < len(path) <= 18
+                        and all(type(i) == int and 0 < i < 1000 for i in path)
+                    ):
+                        colors.setdefault(tuple(path), set()).add(color)
                 images.append(
                     base64.b64encode(page.screenshot(type="jpeg", quality=58)).decode()
                 )
@@ -133,6 +148,15 @@ def inspect(document):
                 page.set_content("<body></body>")
         browser.close()
     return dict(
+        contrast=[
+            "body"
+            + "".join(f" > :nth-child({i})" for i in path)
+            + " { color: "
+            + next(iter(values))
+            + " !important; }"
+            for path, values in colors.items()
+            if len(values) == 1
+        ],
         widths=widths,
         images=images,
         issues=list(dict.fromkeys(issues))[:15],

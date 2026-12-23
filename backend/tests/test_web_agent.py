@@ -127,3 +127,18 @@ class AgentTests(WorkspaceFixture):
             files, preview = package(site)
             for content in (files["index.html"], preview):
                 self.assertEqual(content.count("<h1>Glacier</h1>"), 1)
+
+    def test_measured_repair(self):
+        site = sample()
+        site.css += "button{color:#fff;background:#eee}"
+        with patch("app.web_agent.write", new=AsyncMock(return_value=site)) as write:
+            data = self.client.post("/api/studio/generate", json=self.brief).json()
+            if (
+                not data["widths"]
+                and not os.getenv("CI")
+                and not os.getenv("NEXUS_TEST_CHROMIUM")
+            ):
+                self.skipTest("Browser unavailable")
+            self.assertEqual(data["issues"], [])
+            self.assertIn("color: black !important", data["files"]["style.css"])
+            write.assert_awaited_once()

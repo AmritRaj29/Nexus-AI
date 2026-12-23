@@ -68,6 +68,7 @@ async def write(task, previous, feedback):
                     + messages,
                     "options": {
                         "temperature": 0.15,
+                        "seed": 42,
                         "num_ctx": 8192,
                         "num_predict": 3600,
                     },
@@ -292,6 +293,26 @@ async def generate(task: Task, request: Request):
         if await request.is_disconnected():
             raise HTTPException(408, "Generation cancelled.")
         review = await asyncio.to_thread(audit, document)
+        rules = review.pop("contrast", [])
+        if task.repair and rules:
+            css = result.css + "\n/* Measured text contrast */\n" + "\n".join(rules)
+            if len(css) <= 50000:
+                corrected = result.model_copy(update={"css": css})
+                bundle, preview = package(corrected)
+                checked = await asyncio.to_thread(audit, preview)
+                checked.pop("contrast", None)
+                if len(checked["widths"]) == 3 and set(checked["issues"]) < set(
+                    review["issues"]
+                ):
+                    files, document, review, result = (
+                        bundle,
+                        preview,
+                        checked,
+                        corrected,
+                    )
+                    review["repair_note"] = (
+                        "Adjusted text contrast and checked the result."
+                    )
         feedback = review["issues"]
         if not best or (
             review["widths"]
