@@ -3,6 +3,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    nexus_database_url: SecretStr | None = None
     gemini_api_key: SecretStr | None = None
     brave_api_key: SecretStr | None = None
     nexus_serpapi_key: SecretStr | None = None

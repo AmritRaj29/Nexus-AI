@@ -17,6 +17,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="NEXUS AI API", version="0.5.2", lifespan=lifespan)
+from app.directory import router as directory_router
+app.include_router(directory_router)
 origins = [x.strip() for x in settings.cors_origins.split(",") if x.strip()]
 app.add_middleware(
     CORSMiddleware,

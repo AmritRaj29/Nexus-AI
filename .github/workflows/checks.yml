@@ -51,3 +51,20 @@ jobs:
       - run: python -m playwright install chromium --only-shell
       - run: python -m unittest discover -s tests -p test_web_agent.py -v
         working-directory: backend
+  directory-scale:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: testonly
+          POSTGRES_DB: nexus_ci
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r backend/requirements.txt -r backend/requirements-postgres.txt
+      - run: python backend/scale_check.py
