@@ -193,3 +193,45 @@ class AgentTests(WorkspaceFixture):
             self.assertEqual(
                 pw.return_value.__enter__.return_value.chromium.launch.call_count, 2
             )
+
+    def test_local_repair_skips_offscreen_controls(self):
+        site = Source(
+            html='<html data-theme="dark"><body><aside><button>X</button><button>Y</button><button>Z</button></aside><h1>Dashboard</h1><p>Energy</p><button aria-expanded="false" id="open">Menu</button></body></html>',
+            css="aside{position:fixed;transform:translateX(-120%)}p{color:#444;background:#333}",
+            js='document.querySelector("#open").onclick=e=>setTimeout(()=>e.target.setAttribute("aria-expanded","true"),230)',
+        )
+        with patch("app.web_agent.write", new=AsyncMock()) as write:
+            d = self.client.post(
+                "/api/studio/review", json=dict(source=site.model_dump(), repair=True)
+            ).json()
+            write.assert_not_awaited()
+        if (
+            not d["widths"]
+            and not os.getenv("CI")
+            and not os.getenv("NEXUS_TEST_CHROMIUM")
+        ):
+            self.skipTest("Browser unavailable")
+        self.assertEqual(d["issues"], [])
+        self.assertEqual([p["control"] for p in d["probes"]], ["Menu"] * 3)
+        self.assertIn('html[data-theme="dark"]', d["files"]["style.css"])
+        self.assertEqual(d["files"]["app.js"], site.js)
+
+    def test_regression_rejects_lost_interaction(self):
+        site = sample()
+        with patch(
+            "app.web_agent.audit",
+            side_effect=[
+                dict(
+                    widths=[360, 768, 1366],
+                    issues=["low contrast"],
+                    clicks=3,
+                    contrast=["p {color:black}"],
+                ),
+                dict(widths=[360, 768, 1366], issues=[], clicks=2),
+            ],
+        ):
+            d = self.client.post(
+                "/api/studio/review", json=dict(source=site.model_dump(), repair=True)
+            ).json()
+        self.assertEqual(d["files"]["style.css"], site.css)
+        self.assertEqual(d["issues"], ["low contrast"])

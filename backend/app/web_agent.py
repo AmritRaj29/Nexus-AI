@@ -264,6 +264,31 @@ def audit(document):
         )
 
 
+async def inspect_and_repair(result, files, document, repair):
+    review = await asyncio.to_thread(audit, document)
+    rules = review.pop("contrast", [])
+    if repair and rules:
+        css = result.css + "\n/* Measured text contrast */\n" + "\n".join(rules)
+        if len(css) <= 50000:
+            corrected = result.model_copy(update={"css": css})
+            bundle, preview = package(corrected)
+            checked = await asyncio.to_thread(audit, preview)
+            checked.pop("contrast", None)
+            if (
+                checked["widths"] == [360, 768, 1366]
+                and checked["clicks"] >= review["clicks"]
+                and set(checked["issues"]) < set(review["issues"])
+            ):
+                files, document, review, result = (
+                    bundle,
+                    preview,
+                    checked,
+                    corrected,
+                )
+                review["repair_note"] = "Adjusted text contrast and checked the result."
+    return files, document, review, result
+
+
 @router.post("/generate")
 async def generate(task: Task, request: Request):
     previous = task.previous.model_dump() if task.previous else None
@@ -295,27 +320,9 @@ async def generate(task: Task, request: Request):
             continue
         if await request.is_disconnected():
             raise HTTPException(408, "Generation cancelled.")
-        review = await asyncio.to_thread(audit, document)
-        rules = review.pop("contrast", [])
-        if task.repair and rules:
-            css = result.css + "\n/* Measured text contrast */\n" + "\n".join(rules)
-            if len(css) <= 50000:
-                corrected = result.model_copy(update={"css": css})
-                bundle, preview = package(corrected)
-                checked = await asyncio.to_thread(audit, preview)
-                checked.pop("contrast", None)
-                if len(checked["widths"]) == 3 and set(checked["issues"]) < set(
-                    review["issues"]
-                ):
-                    files, document, review, result = (
-                        bundle,
-                        preview,
-                        checked,
-                        corrected,
-                    )
-                    review["repair_note"] = (
-                        "Adjusted text contrast and checked the result."
-                    )
+        files, document, review, result = await inspect_and_repair(
+            result, files, document, task.repair
+        )
         feedback = review["issues"]
         if not best or (
             review["widths"]
@@ -334,6 +341,7 @@ async def generate(task: Task, request: Request):
 
 
 class LocalReview(BaseModel):
+    repair: bool = False
     source: Source | None = None
     archive: str | None = Field(default=None, max_length=900000)
 
@@ -369,10 +377,13 @@ async def review_local(data: LocalReview):
         raise HTTPException(
             422, "Unable to prepare a preview. Check your site files."
         ) from None
-    review = await asyncio.to_thread(audit, document)
-    review.pop("contrast", None)
+    original = dict(zip(NAMES, [source.html, source.css, source.js]))
+    files, document, review, corrected = await inspect_and_repair(
+        source, original, document, data.repair
+    )
+    original["style.css"] = corrected.css
     return dict(
-        files=dict(zip(NAMES, [source.html, source.css, source.js])),
+        files=original,
         document=document,
         attempts=0,
         **review,

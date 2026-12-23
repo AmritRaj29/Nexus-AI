@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.2
+- Test reachable controls before off-screen elements and report exactly which control responded at each viewport.
+- Recheck delayed state changes. Repair low contrast on ZIP imports locally and verify results before applying.
+- Offer model-assisted repair for remaining issues and preserve the current draft on regressions.
+
 ## 0.5.1
 - Review existing website ZIPs locally without a model call. Retry with another browser after a crash.
 - Separate unavailable reviews from completed button checks. Add a Windows Chromium setup script.

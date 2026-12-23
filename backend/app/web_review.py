@@ -36,17 +36,56 @@ AUDIT = r"""() => {
      bg=lum(b.backgroundColor);if(bg!==null||b.backgroundColor!=='rgba(0, 0, 0, 0)')break;
    }
    if(bg!==null&&fg!==null&&(Math.max(bg,fg)+.05)/(Math.min(bg,fg)+.05)<(parseFloat(s.fontSize)>=24?3:4.5)){
-     issues.push("Low contrast on "+el.tagName);
+     const id=el.id?"#"+el.id:el.classList.length?"."+el.classList[0]:"";
+     issues.push("Low contrast on "+el.tagName+id.slice(0,42));
      const path=[];
      for(let n=el;n&&n!==document.body;n=n.parentElement){
        path.unshift([...n.parentElement.children].indexOf(n)+1);
      }
-     if(path.length)contrast.push([path,bg>0.17912878475?"black":"white"]);
+     if(path.length)contrast.push([path,document.documentElement.dataset.theme||'',bg>0.17912878475?"black":"white"]);
    }
  }
  return {issues,contrast};
 }"""
-STATE = """()=>[document.body.innerHTML.slice(0,100000),scrollY,location.hash,[...document.querySelectorAll('input,select,textarea')].map(x=>[x.value,x.checked])]"""
+# Playwright visibility alone includes translated drawers outside the viewport.
+TARGETS = r"""els=>els.map((e,i)=>{
+ const r=e.getBoundingClientRect(),s=getComputedStyle(e);
+ if(!r.width||!r.height||r.right<=0||r.left>=innerWidth||e.closest('[inert],[hidden],[aria-hidden=true]')||
+   e.matches(':disabled,[aria-disabled=true],[aria-selected=true]')||s.visibility!=='visible'||s.pointerEvents==='none'||+s.opacity===0)return null;
+ const x=(Math.max(0,r.left)+Math.min(innerWidth,r.right))/2,y=(Math.max(0,r.top)+Math.min(innerHeight,r.bottom))/2;
+ const onScreen=r.bottom>0&&r.top<innerHeight;
+ if(onScreen&&!e.contains(document.elementFromPoint(x,y)))return null;
+ const name=(e.getAttribute('aria-label')||e.innerText||e.id||e.tagName).trim().slice(0,50);
+ return {i,name,score:(onScreen?0:4)+(e.hasAttribute('aria-expanded')?0:e.hasAttribute('aria-pressed')?1:2)};
+}).filter(Boolean).sort((a,b)=>a.score-b.score).slice(0,6)"""
+STATE = """()=>[document.documentElement.className,document.documentElement.dataset.theme,document.body.className,document.body.innerHTML.slice(0,200000),location.hash,[...document.querySelectorAll('input,select,textarea')].map(x=>[x.value,x.checked])]"""
+
+
+def probe(frame, page, width):
+    buttons = frame.locator(
+        "button,[role=button],[role=switch],[role=tab],input[type=button],input[type=checkbox]"
+    )
+    attempts = []
+    for candidate in buttons.evaluate_all(TARGETS):
+        btn = buttons.nth(candidate["i"])
+        try:
+            btn.scroll_into_view_if_needed(timeout=550)
+            btn.click(trial=True, timeout=650)
+            before = frame.evaluate(STATE)
+            btn.click(timeout=850)
+            attempts.append(candidate["name"])
+            for delay in (100, 250, 400):
+                page.wait_for_timeout(delay)
+                if frame.evaluate(STATE) != before:
+                    return dict(
+                        width=width,
+                        changed=True,
+                        control=candidate["name"],
+                        tested=attempts,
+                    )
+        except Error:
+            continue
+    return dict(width=width, changed=False, control="", tested=attempts)
 
 
 def inspect(document):
@@ -106,6 +145,7 @@ def measure(browser, document):
     issues, images, widths = [], [], []
     clicks = 0
     colors = {}
+    probes = []
     context = browser.new_context(
         offline=True,
         accept_downloads=False,
@@ -140,31 +180,29 @@ def measure(browser, document):
             widths.append(width)
             result = frame.evaluate(AUDIT)
             issues.extend(f"{width}px {m}" for m in result["issues"])
-            for path, color in result["contrast"]:
+            for path, theme, color in result["contrast"]:
                 if (
                     color in ("black", "white")
+                    and isinstance(theme, str)
+                    and (not theme or (theme.isalnum() and len(theme) < 32))
                     and 0 < len(path) <= 18
                     and all(type(i) == int and 0 < i < 1000 for i in path)
                 ):
-                    colors.setdefault(tuple(path), set()).add(color)
+                    colors.setdefault((tuple(path), theme), set()).add(color)
             images.append(
                 base64.b64encode(page.screenshot(type="jpeg", quality=58)).decode()
             )
-            changed = False
-            for btn in frame.locator("button:visible:enabled").all()[:3]:
-                try:
-                    btn.scroll_into_view_if_needed(timeout=550)
-                    before = frame.evaluate(STATE)
-                    btn.click(timeout=1200)
-                    page.wait_for_timeout(120)
-                    if frame.evaluate(STATE) != before:
-                        clicks += 1
-                        changed = True
-                        break
-                except Error:
-                    continue
-            if not changed:
-                issues.append(f"{width}px no button state change detected")
+            check = probe(frame, page, width)
+            probes.append(check)
+            if check["changed"]:
+                clicks += 1
+            elif check["tested"]:
+                issues.append(
+                    f"{width}px no button state change detected on "
+                    + ", ".join(check["tested"])[:120]
+                )
+            else:
+                issues.append(f"{width}px no reachable button found")
         except Error:
             issues.append(f"{width}px unable to finish inspection")
         finally:
@@ -172,13 +210,14 @@ def measure(browser, document):
             page.remove_listener("dialog", on_dialog)
             page.set_content("<body></body>")
     return dict(
+        probes=probes,
         contrast=[
-            "body"
+            (f'html[data-theme="{theme}"] body' if theme else "body")
             + "".join(f" > :nth-child({i})" for i in path)
             + " { color: "
             + next(iter(values))
             + " !important; }"
-            for path, values in colors.items()
+            for (path, theme), values in colors.items()
             if len(values) == 1
         ],
         widths=widths,

@@ -1,18 +1,20 @@
 # NEXUS AI
 
-**A local-first AI workspace for coding and conversation** · [v0.5.1](CHANGELOG.md) · [Builds and Windows downloads](https://github.com/AmritRaj29/Nexus-AI/actions/workflows/checks.yml)
+**A local-first AI workspace for coding and conversation** · [v0.5.2](CHANGELOG.md) · [Builds and Windows downloads](https://github.com/AmritRaj29/Nexus-AI/actions/workflows/checks.yml)
 
 NEXUS runs a chat interface on your computer. Choose an installed Ollama model, ask a coding question, copy a highlighted snippet, and reopen the conversation later. The default setup uses Qwen 2.5 3B and needs no paid API key.
 
 ![NEXUS workspace showing chat, model selection and the plugin sidebar](docs/workspace.png)
 
-## Interactive websites · v0.5.1
+## Interactive websites · v0.5.2
+
+Review prioritizes controls that are on screen and unobstructed, skips closed drawers and selected tabs, and reports which control changed at each width. With **Auto-fix issues once** enabled, imports and local rechecks can correct low contrast against solid backgrounds. NEXUS keeps the correction only after a second browser review shows fewer issues and no loss in successful viewport checks. Your original ZIP remains unchanged. Download a new ZIP to keep the fixes. For unresolved issues, **Repair with model** sends the draft and diagnostics to your selected model. A remote provider may charge for this request.
 
 For Windows review failures, run SETUP-REVIEW.cmd to install the matching Playwright Chromium headless shell. In Build website, choose **Open website ZIP** to check a trusted export locally or **Recheck locally** to retry the current draft. Both run generated JavaScript in an isolated frame without sending the site to a model.
 
 Open **Coding Agent → Build website**. Try “Design an interactive Java practice dashboard in ink and amber. Let me filter questions by topic, reveal hints and track solved questions in memory. Include keyboard focus and smooth motion.”
 
-The selected model writes index.html, style.css and app.js from the brief. No preset page layout is supplied. The agent links the files, checks markup and reviews the result in an offline browser worker. It takes screenshots at 360, 768 and 1366 pixels, checks overflow, heading visibility, some contrast and anchor problems, captures JavaScript errors and tries up to three buttons per viewport until it sees a state change. These checks cannot certify every interaction or design choice.
+The selected model writes index.html, style.css and app.js from the brief. No preset page layout is supplied. The agent links the files, checks markup and reviews the result in an offline browser worker. It takes screenshots at 360, 768 and 1366 pixels, checks overflow, heading visibility, some contrast and anchor problems, captures JavaScript errors and tries up to six reachable controls per viewport until it sees a state change. These checks cannot certify every interaction or design choice.
 
 - **Auto-fix issues once** sends diagnostics and the draft back to the same model for up to one correction. The better-scoring draft stays available. With a cloud model this can use a second billable request. Closing the dialog may leave a request in progress.
 - **Review** displays the actual screenshots. **Code** shows the three sources. **Live → Run preview** runs generated JavaScript in a sandboxed frame. Choose Mobile, Tablet or Desktop to constrain its width. Stop the preview to reset it.
